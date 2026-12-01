@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
+using RefugioGamaliel.Logica;
 using RefugioGamaliel.Utilidades;
 
 namespace RefugioGamaliel.Formularios;
@@ -30,7 +31,9 @@ public class FrmDonaciones : Form
     public FrmDonaciones()
     {
         InicializarComponentes();
-        CargarDatosEjemplo();
+        btnRegistrarDonacion.Click += BtnRegistrarDonacion_Click;
+        CargarAlimentos();
+        CargarHistorial();
     }
 
     private void InicializarComponentes()
@@ -142,9 +145,6 @@ public class FrmDonaciones : Form
             DropDownStyle = ComboBoxStyle.DropDownList,
             Font = Tema.Fuente(10f)
         };
-        // Valores de referencia hasta que MySQL cargue la tabla Alimento
-        cmbAlimento.Items.AddRange(new object[] { "Croquetas Adulto", "Alimento Balanceado", "Croquetas Cachorro", "Otros Donativos" });
-        cmbAlimento.SelectedIndex = 0;
 
         var lblCantidad = new Label
         {
@@ -313,10 +313,61 @@ public class FrmDonaciones : Form
         txtDonante.Focus();
     }
 
-    private void CargarDatosEjemplo()
+    private void CargarAlimentos()
     {
-        dgvDonaciones.Rows.Add("1", "Veterinaria San Roque", "Empresa", "Croquetas Adulto", "50.00 kg", "18/11/2026", "John Alan Mamani");
-        dgvDonaciones.Rows.Add("2", "Anónimo", "Persona", "Alimento Balanceado", "15.50 kg", "20/11/2026", "Emilio Salguero");
-        dgvDonaciones.Rows.Add("3", "Colegio Bolivia", "Institución", "Croquetas Cachorro", "30.00 kg", "22/11/2026", "John David Castillo");
+        var lista = InventarioService.Listar(out string error);
+        if (error != "") { MessageBox.Show(error); return; }
+
+        cmbAlimento.DataSource = lista;
+        cmbAlimento.DisplayMember = "Nombre";
+        cmbAlimento.ValueMember = "IdAlimento";
+    }
+
+    private void CargarHistorial()
+    {
+        var lista = DonacionService.Listar(out string error);
+        if (error != "") { MessageBox.Show(error); return; }
+
+        dgvDonaciones.Rows.Clear();
+        foreach (var d in lista)
+            dgvDonaciones.Rows.Add(d.IdDonacion, d.Donante, d.TipoDonante, d.Alimento,
+                                   d.CantidadKg.ToString("0.00") + " kg",
+                                   d.Fecha.ToString("dd/MM/yyyy"), d.ValidadoPor);
+    }
+
+    // Acepta "25.5" y "25,5"
+    private static bool TryLeerKg(string texto, out decimal valor)
+    {
+        return decimal.TryParse(texto.Trim().Replace(',', '.'),
+            System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out valor);
+    }
+
+    private void BtnRegistrarDonacion_Click(object? sender, EventArgs e)
+    {
+        if (cmbAlimento.SelectedValue == null)
+        {
+            MessageBox.Show("No hay alimentos. Primero agregue uno en Inventario.");
+            return;
+        }
+        if (!TryLeerKg(txtCantidadKg.Text, out decimal kg))
+        {
+            MessageBox.Show("La cantidad debe ser un número. Ejemplo: 25.5");
+            return;
+        }
+
+        string nombre = chkAnonimo.Checked ? "Anónimo" : txtDonante.Text;
+        string tipo = cmbTipoDonante.SelectedItem?.ToString() ?? "Persona";
+        int idAlimento = Convert.ToInt32(cmbAlimento.SelectedValue);
+
+        if (!DonacionService.Registrar(nombre, tipo, idAlimento, kg, dtpFechaDonacion.Value, out string error))
+        {
+            MessageBox.Show(error);
+            return;
+        }
+
+        MessageBox.Show("Donación registrada. El inventario fue actualizado.");
+        LimpiarFormulario();
+        CargarHistorial();
     }
 }

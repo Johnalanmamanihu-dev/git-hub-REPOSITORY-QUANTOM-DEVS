@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
+using RefugioGamaliel.Logica;
 using RefugioGamaliel.Utilidades;
 
 namespace RefugioGamaliel.Formularios;
@@ -32,7 +33,7 @@ public class FrmDashboard : Form
     public FrmDashboard()
     {
         InicializarComponentes();
-        CargarDatosDeEjemplo(); // TODO: quitar esta línea al conectar MySQL y usar CargarDatos()
+        CargarDatos();
     }
 
     // ═════════════════════════ CONSTRUCCIÓN DE LA INTERFAZ ═════════════════════════
@@ -129,6 +130,7 @@ public class FrmDashboard : Form
         Tema.EstilizarGrid(dgvUltimosCalculos);
 
         dgvUltimosCalculos.Columns.Add("colFecha", "Fecha");
+        dgvUltimosCalculos.Columns.Add("colAlimento", "Alimento");
         dgvUltimosCalculos.Columns.Add("colPequenos", "Perros pequeños");
         dgvUltimosCalculos.Columns.Add("colMedianos", "Perros medianos");
         dgvUltimosCalculos.Columns.Add("colGrandes", "Perros grandes");
@@ -177,10 +179,25 @@ public class FrmDashboard : Form
     /// <summary>Carga los datos reales del dashboard desde MySQL.</summary>
     public void CargarDatos()
     {
-        // TODO: conexión MySQL
-        // 1. Contar perros, calcular consumo diario, sumar stock y calcular días de autonomía.
-        // 2. Llamar a MostrarResumen(totalPerros, consumoDiario, stockTotal, diasAutonomia);
-        // 3. Llenar dgvUltimosCalculos con los últimos registros de la tabla Reporte.
+        var r = DashboardService.ObtenerResumen(out string error);
+        if (error != "") { MessageBox.Show(error); return; }
+
+        // Sin consumo registrado no se puede estimar la autonomía:
+        // se evita la alerta falsa y se muestra "—" en la tarjeta.
+        bool sinConsumo = r.ConsumoDiarioKg <= 0;
+        decimal dias = sinConsumo ? 999m : r.StockKg / r.ConsumoDiarioKg;
+        MostrarResumen(r.TotalPerros, r.ConsumoDiarioKg, r.StockKg, dias);
+        if (sinConsumo) lblDiasAutonomia.Text = "—";
+
+        var lista = DashboardService.ListarUltimosCalculos(out string errorLista);
+        if (errorLista != "") { MessageBox.Show(errorLista); return; }
+
+        dgvUltimosCalculos.Rows.Clear();
+        foreach (var c in lista)
+            dgvUltimosCalculos.Rows.Add(c.Fecha.ToString("dd/MM/yyyy"), c.Alimento,
+                c.Pequenos, c.Medianos, c.Grandes,
+                c.StockKg.ToString("0.00"), c.ConsumoKg.ToString("0.00"),
+                c.DiasAutonomia.ToString("0.0"), c.StockBajo ? "Stock bajo" : "Normal");
     }
 
     /// <summary>
@@ -213,14 +230,5 @@ public class FrmDashboard : Form
         bool stockBajo = e.Value.ToString() == "Stock bajo";
         e.CellStyle.ForeColor = stockBajo ? Tema.Alerta : Tema.Exito;
         e.CellStyle.Font = Tema.Fuente(10f, FontStyle.Bold);
-    }
-
-    // ═════════════════════════ DATOS DE EJEMPLO (BORRAR AL CONECTAR MYSQL) ═════════════════════════
-    private void CargarDatosDeEjemplo()
-    {
-        dgvUltimosCalculos.Rows.Clear();
-        dgvUltimosCalculos.Rows.Add("25/11/2026", 20, 15, 10, "120.00", "12.50", "9.6", "Normal");
-        dgvUltimosCalculos.Rows.Add("24/11/2026", 20, 15, 10, "132.50", "12.50", "10.6", "Normal");
-        dgvUltimosCalculos.Rows.Add("20/11/2026", 20, 15, 10, "80.00", "12.50", "6.4", "Stock bajo");
     }
 }

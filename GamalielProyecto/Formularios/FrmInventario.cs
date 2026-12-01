@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
+using RefugioGamaliel.Logica;
 using RefugioGamaliel.Utilidades;
 
 namespace RefugioGamaliel.Formularios;
@@ -22,10 +23,14 @@ public class FrmInventario : Form
 
     public DataGridView dgvInventario = null!;
 
+    private int? _idSeleccionado = null;
+
     public FrmInventario()
     {
         InicializarComponentes();
-        CargarDatosEjemplo();
+        btnAgregarAlimento.Click += BtnAgregarAlimento_Click;
+        btnActualizarStock.Click += BtnActualizarStock_Click;
+        CargarDatos();
     }
 
     private void InicializarComponentes()
@@ -264,6 +269,7 @@ public class FrmInventario : Form
         if (e.RowIndex < 0) return;
 
         var fila = dgvInventario.Rows[e.RowIndex];
+        _idSeleccionado = Convert.ToInt32(fila.Cells["id_alimento"].Value);
         txtNombreAlimento.Text = fila.Cells["nombre"].Value?.ToString() ?? string.Empty;
         txtDescripcion.Text = fila.Cells["descripcion"].Value?.ToString() ?? string.Empty;
         txtStockInicial.Text = fila.Cells["stock_kg"].Value?.ToString() ?? string.Empty;
@@ -271,16 +277,68 @@ public class FrmInventario : Form
 
     public void LimpiarFormulario()
     {
+        _idSeleccionado = null;
         txtNombreAlimento.Clear();
         txtDescripcion.Clear();
         txtStockInicial.Clear();
         txtNombreAlimento.Focus();
     }
 
-    private void CargarDatosEjemplo()
+    public void CargarDatos()
     {
-        dgvInventario.Rows.Add("1", "Croquetas Adulto", "Saco estándar 25 kg para perros medianos y grandes", "75.00", "kg");
-        dgvInventario.Rows.Add("2", "Alimento Balanceado", "Mezcla nutritiva donada a granel", "30.00", "kg");
-        dgvInventario.Rows.Add("3", "Croquetas Cachorro", "Fórmula especial para perros pequeños y cachorros", "15.00", "kg");
+        var lista = InventarioService.Listar(out string error);
+        if (error != "") { MessageBox.Show(error); return; }
+
+        dgvInventario.Rows.Clear();
+        foreach (var a in lista)
+            dgvInventario.Rows.Add(a.IdAlimento, a.Nombre, a.Descripcion, a.StockKg.ToString("0.00"), a.UnidadMedida);
+    }
+
+    // Acepta "25.5" y "25,5"
+    private static bool TryLeerKg(string texto, out decimal valor)
+    {
+        return decimal.TryParse(texto.Trim().Replace(',', '.'),
+            System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out valor);
+    }
+
+    private void BtnAgregarAlimento_Click(object? sender, EventArgs e)
+    {
+        decimal stock = 0;
+        if (!string.IsNullOrWhiteSpace(txtStockInicial.Text) && !TryLeerKg(txtStockInicial.Text, out stock))
+        {
+            MessageBox.Show("El stock debe ser un número. Ejemplo: 25.5");
+            return;
+        }
+
+        if (!InventarioService.Agregar(txtNombreAlimento.Text, txtDescripcion.Text, stock, out string error))
+        {
+            MessageBox.Show(error);
+            return;
+        }
+        LimpiarFormulario();
+        CargarDatos();
+    }
+
+    private void BtnActualizarStock_Click(object? sender, EventArgs e)
+    {
+        if (_idSeleccionado == null)
+        {
+            MessageBox.Show("Seleccione un alimento de la tabla primero.");
+            return;
+        }
+        if (!TryLeerKg(txtStockInicial.Text, out decimal stock))
+        {
+            MessageBox.Show("El stock debe ser un número. Ejemplo: 25.5");
+            return;
+        }
+
+        if (!InventarioService.Modificar(_idSeleccionado.Value, txtNombreAlimento.Text, txtDescripcion.Text, stock, out string error))
+        {
+            MessageBox.Show(error);
+            return;
+        }
+        LimpiarFormulario();
+        CargarDatos();
     }
 }

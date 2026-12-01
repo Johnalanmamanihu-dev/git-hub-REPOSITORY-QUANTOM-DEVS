@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
+using RefugioGamaliel.Logica;
 using RefugioGamaliel.Utilidades;
 
 namespace RefugioGamaliel.Formularios;
@@ -26,17 +27,17 @@ public class FrmAlimentacion : Form
 
     public DataGridView dgvConsumoDiario = null!;
 
-    // Conteos de referencia visual (luego los compañeros los reemplazan con COUNT de MySQL)
-    private readonly int _cantPequenosEjemplo = 20;
-    private readonly int _cantMedianosEjemplo = 15;
-    private readonly int _cantGrandesEjemplo = 10;
-    private readonly decimal _stockActualEjemplo = 120.0m;
+    public ComboBox cmbAlimento = null!;
+    public Button btnRegistrarConsumo = null!;
 
     public FrmAlimentacion()
     {
         InicializarComponentes();
+        btnRegistrarConsumo.Click += BtnRegistrarConsumo_Click;
+        CargarAlimentos();
+        cmbAlimento.SelectedIndexChanged += (s, e) => { RecalcularVistaPrevia(); CargarHistorial(); };
         RecalcularVistaPrevia();
-        CargarDatosEjemplo();
+        CargarHistorial();
     }
 
     private void InicializarComponentes()
@@ -66,7 +67,7 @@ public class FrmAlimentacion : Form
         {
             BackColor = Color.White,
             Location = new Point(25, 65),
-            Size = new Size(390, 240),
+            Size = new Size(390, 250),
             Anchor = AnchorStyles.Top | AnchorStyles.Left
         };
 
@@ -92,39 +93,39 @@ public class FrmAlimentacion : Form
         {
             Text = "Perro Pequeño (g):",
             ForeColor = Tema.TextoPrincipal,
-            Location = new Point(20, 62),
+            Location = new Point(20, 94),
             AutoSize = true
         };
-        nudRacionPequeno = CrearNumericRacion(150, new Point(235, 58));
+        nudRacionPequeno = CrearNumericRacion(150, new Point(235, 90));
 
         // Ración Mediano
         var lblMed = new Label
         {
             Text = "Perro Mediano (g):",
             ForeColor = Tema.TextoPrincipal,
-            Location = new Point(20, 102),
+            Location = new Point(20, 130),
             AutoSize = true
         };
-        nudRacionMediano = CrearNumericRacion(300, new Point(235, 98));
+        nudRacionMediano = CrearNumericRacion(300, new Point(235, 126));
 
         // Ración Grande
         var lblGra = new Label
         {
             Text = "Perro Grande (g):",
             ForeColor = Tema.TextoPrincipal,
-            Location = new Point(20, 142),
+            Location = new Point(20, 166),
             AutoSize = true
         };
-        nudRacionGrande = CrearNumericRacion(500, new Point(235, 138));
+        nudRacionGrande = CrearNumericRacion(500, new Point(235, 162));
 
         // Botón Recalcular Consumo (#E67E22)
         btnCalcular = new Button
         {
-            Text = "Recalcular Consumo",
+            Text = "Recalcular",
             BackColor = Tema.Secundario,
             ForeColor = Color.White,
-            Location = new Point(20, 184),
-            Size = new Size(345, 40),
+            Location = new Point(20, 200),
+            Size = new Size(165, 38),
             FlatStyle = FlatStyle.Flat,
             Font = Tema.Fuente(10f, FontStyle.Bold),
             Cursor = Cursors.Hand
@@ -132,13 +133,42 @@ public class FrmAlimentacion : Form
         btnCalcular.FlatAppearance.BorderSize = 0;
         btnCalcular.Click += (s, e) => RecalcularVistaPrevia();
 
+        btnRegistrarConsumo = new Button
+        {
+            Text = "Registrar Consumo",
+            BackColor = Color.FromArgb(39, 174, 96),
+            ForeColor = Color.White,
+            Location = new Point(200, 200),
+            Size = new Size(165, 38),
+            FlatStyle = FlatStyle.Flat,
+            Font = Tema.Fuente(10f, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnRegistrarConsumo.FlatAppearance.BorderSize = 0;
+
+        var lblAlimento = new Label
+        {
+            Text = "Alimento a descontar:",
+            ForeColor = Tema.TextoPrincipal,
+            Location = new Point(20, 54),
+            AutoSize = true
+        };
+        cmbAlimento = new ComboBox
+        {
+            Location = new Point(200, 50),
+            Size = new Size(165, 28),
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Font = Tema.Fuente(10f)
+        };
+
         pnlParametros.Controls.AddRange(new Control[]
         {
             lblSubParametros,
+            lblAlimento, cmbAlimento,
             lblPeq, nudRacionPequeno,
             lblMed, nudRacionMediano,
             lblGra, nudRacionGrande,
-            btnCalcular
+            btnCalcular, btnRegistrarConsumo
         });
 
         // ══════════════════════════════════════════════════════════════
@@ -148,7 +178,7 @@ public class FrmAlimentacion : Form
         {
             BackColor = Color.White,
             Location = new Point(435, 65),
-            Size = new Size(440, 240),
+            Size = new Size(440, 250),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
         };
 
@@ -284,7 +314,7 @@ public class FrmAlimentacion : Form
         dgvConsumoDiario.Columns.Add("medianos", "Medianos");
         dgvConsumoDiario.Columns.Add("grandes", "Grandes");
         dgvConsumoDiario.Columns.Add("total_consumido", "Total Consumido (kg)");
-        dgvConsumoDiario.Columns.Add("saldo_restante", "Saldo Restante (kg)");
+        dgvConsumoDiario.Columns.Add("autonomia", "Autonomía (días)");
 
         pnlTabla.Controls.Add(dgvConsumoDiario);
 
@@ -310,41 +340,97 @@ public class FrmAlimentacion : Form
         };
     }
 
+    private int? IdAlimentoSeleccionado =>
+        cmbAlimento.SelectedValue == null ? null : Convert.ToInt32(cmbAlimento.SelectedValue);
+
+    private void CargarAlimentos()
+    {
+        var lista = InventarioService.Listar(out string error);
+        if (error != "") { MessageBox.Show(error); return; }
+
+        cmbAlimento.DisplayMember = "Nombre";
+        cmbAlimento.ValueMember = "IdAlimento";
+        cmbAlimento.DataSource = lista;
+    }
+
     /// <summary>
-    /// Simulación visual de la fórmula CT = (P * rP) + (M * rM) + (G * rG)
-    /// para comprobar el funcionamiento de la interfaz antes de conectar MySQL.
+    /// Calcula con los perros REALES de la BD y el stock REAL del alimento elegido:
+    /// CT = (P * rP) + (M * rM) + (G * rG)
     /// </summary>
     public void RecalcularVistaPrevia()
     {
+        var (cantPeq, cantMed, cantGra) = AlimentacionService.ContarPerrosPorTamano(out string error);
+        if (error != "") { MessageBox.Show(error); return; }
+
         decimal kgPeq = nudRacionPequeno.Value / 1000m;
         decimal kgMed = nudRacionMediano.Value / 1000m;
         decimal kgGra = nudRacionGrande.Value / 1000m;
 
-        decimal subPeq = _cantPequenosEjemplo * kgPeq;
-        decimal subMed = _cantMedianosEjemplo * kgMed;
-        decimal subGra = _cantGrandesEjemplo * kgGra;
+        decimal subPeq = cantPeq * kgPeq;
+        decimal subMed = cantMed * kgMed;
+        decimal subGra = cantGra * kgGra;
         decimal totalDiario = subPeq + subMed + subGra;
 
-        lblDesglosePequenos.Text = $"• Pequeños ({_cantPequenosEjemplo} × {kgPeq:0.00} kg): {subPeq:0.00} kg/día";
-        lblDesgloseMedianos.Text = $"• Medianos ({_cantMedianosEjemplo} × {kgMed:0.00} kg): {subMed:0.00} kg/día";
-        lblDesgloseGrandes.Text = $"• Grandes ({_cantGrandesEjemplo} × {kgGra:0.00} kg): {subGra:0.00} kg/día";
+        lblDesglosePequenos.Text = $"• Pequeños ({cantPeq} × {kgPeq:0.00} kg): {subPeq:0.00} kg/día";
+        lblDesgloseMedianos.Text = $"• Medianos ({cantMed} × {kgMed:0.00} kg): {subMed:0.00} kg/día";
+        lblDesgloseGrandes.Text = $"• Grandes ({cantGra} × {kgGra:0.00} kg): {subGra:0.00} kg/día";
         lblConsumoTotalDiario.Text = $"Consumo Total Diario: {totalDiario:0.00} kg/día";
 
-        if (totalDiario > 0)
+        if (IdAlimentoSeleccionado is not int idAlimento)
         {
-            decimal dias = _stockActualEjemplo / totalDiario;
-            lblAutonomiaEstimada.Text = $"Autonomía con stock de referencia ({_stockActualEjemplo:0.0} kg): {dias:0.1} días";
-            lblAutonomiaEstimada.ForeColor = dias < 7m ? Tema.Alerta : Color.FromArgb(39, 174, 96);
+            lblAutonomiaEstimada.Text = "Agregue un alimento en Inventario.";
+            lblAutonomiaEstimada.ForeColor = Tema.Alerta;
+            return;
         }
+        if (totalDiario <= 0)
+        {
+            lblAutonomiaEstimada.Text = "No hay perros registrados.";
+            lblAutonomiaEstimada.ForeColor = Tema.Alerta;
+            return;
+        }
+
+        decimal stock = AlimentacionService.ObtenerStock(idAlimento, out string errStock);
+        if (errStock != "") { MessageBox.Show(errStock); return; }
+
+        decimal dias = stock / totalDiario;
+        lblAutonomiaEstimada.Text = $"Autonomía con stock actual ({stock:0.0} kg): {dias:0.0} días";
+        lblAutonomiaEstimada.ForeColor = dias < 7m ? Tema.Alerta : Color.FromArgb(39, 174, 96);
     }
 
-    private void CargarDatosEjemplo()
+    private void CargarHistorial()
     {
-        // Ejemplo tomado del modelo matemático del informe (120 kg iniciales, 12.5 kg/día)
-        dgvConsumoDiario.Rows.Add("21/11/2026", "20", "15", "10", "12.50 kg", "107.50 kg");
-        dgvConsumoDiario.Rows.Add("22/11/2026", "20", "15", "10", "12.50 kg", "95.00 kg");
-        dgvConsumoDiario.Rows.Add("23/11/2026", "20", "15", "10", "12.50 kg", "82.50 kg");
-        dgvConsumoDiario.Rows.Add("24/11/2026", "20", "15", "10", "12.50 kg", "70.00 kg");
-        dgvConsumoDiario.Rows.Add("25/11/2026", "20", "15", "10", "12.50 kg", "57.50 kg");
+        dgvConsumoDiario.Rows.Clear();
+        if (IdAlimentoSeleccionado is not int idAlimento) return;
+
+        var lista = AlimentacionService.ListarHistorial(idAlimento, out string error);
+        if (error != "") { MessageBox.Show(error); return; }
+
+        foreach (var c in lista)
+            dgvConsumoDiario.Rows.Add(c.Fecha.ToString("dd/MM/yyyy"), c.Pequenos, c.Medianos, c.Grandes,
+                                      c.TotalKg.ToString("0.00") + " kg",
+                                      c.DiasAutonomia?.ToString("0.0") ?? "—");
+    }
+
+    private void BtnRegistrarConsumo_Click(object? sender, EventArgs e)
+    {
+        if (IdAlimentoSeleccionado is not int idAlimento)
+        {
+            MessageBox.Show("No hay alimentos. Agregue uno en Inventario.");
+            return;
+        }
+
+        var confirmar = MessageBox.Show(
+            "Se registrará el consumo de hoy y se descontará del inventario. ¿Continuar?",
+            "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (confirmar != DialogResult.Yes) return;
+
+        var r = AlimentacionService.RegistrarConsumoDelDia(idAlimento,
+            nudRacionPequeno.Value, nudRacionMediano.Value, nudRacionGrande.Value, out string error);
+        if (r == null) { MessageBox.Show(error); return; }
+
+        MessageBox.Show($"Consumo registrado: {r.TotalKg:0.00} kg.{Environment.NewLine}" +
+                        $"Stock restante: {r.StockRestanteKg:0.00} kg ({r.DiasAutonomia:0.0} días).");
+        RecalcularVistaPrevia();
+        CargarHistorial();
     }
 }
