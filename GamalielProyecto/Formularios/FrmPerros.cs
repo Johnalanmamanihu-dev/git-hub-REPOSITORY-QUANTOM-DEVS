@@ -17,8 +17,6 @@ namespace RefugioGamaliel.Formularios
 
         // Controles públicos
         public TextBox txtNombrePerro = null!;
-        public NumericUpDown nudEdad = null!;
-        public ComboBox cmbUnidadEdad = null!;
         public ComboBox cmbTamano = null!;
         public DateTimePicker dtpFechaIngreso = null!;
         public Label lblRacionEstimada = null!;
@@ -100,32 +98,6 @@ namespace RefugioGamaliel.Formularios
                 Font = new Font("Segoe UI", 10F)
             };
 
-            Label lblEdad = new Label
-            {
-                Text = "Edad:",
-                ForeColor = colorTexto,
-                Location = new Point(20, 128),
-                AutoSize = true
-            };
-            nudEdad = new NumericUpDown
-            {
-                Location = new Point(20, 153),
-                Size = new Size(130, 28),
-                Minimum = 0,
-                Maximum = 30,
-                Value = 1,
-                Font = new Font("Segoe UI", 10F)
-            };
-            cmbUnidadEdad = new ComboBox
-            {
-                Location = new Point(160, 153),
-                Size = new Size(135, 28),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = new Font("Segoe UI", 10F)
-            };
-            cmbUnidadEdad.Items.AddRange(new object[] { "Años", "Meses" });
-            cmbUnidadEdad.SelectedIndex = 0;
-
             Label lblTamano = new Label
             {
                 Text = "Tamaño:",
@@ -177,7 +149,6 @@ namespace RefugioGamaliel.Formularios
 
             pnlFormulario.Controls.AddRange(new Control[] {
                 lblNombre, txtNombrePerro,
-                lblEdad, nudEdad, cmbUnidadEdad,
                 lblTamano, cmbTamano, lblRacionEstimada,
                 lblFecha, dtpFechaIngreso,
                 btnGuardar, btnEditar, btnEliminar, btnLimpiar
@@ -216,15 +187,13 @@ namespace RefugioGamaliel.Formularios
             dgvPerros.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 234, 248);
             dgvPerros.DefaultCellStyle.SelectionForeColor = colorTexto;
 
-            dgvPerros.Columns.Add("id_perro", "ID");
+            dgvPerros.Columns.Add("id_perro", "Numero Identificador");
             dgvPerros.Columns.Add("nombre", "Nombre");
-            dgvPerros.Columns.Add("edad", "Edad");
             dgvPerros.Columns.Add("tamano", "Tamaño");
             dgvPerros.Columns.Add("racion", "Ración (g)");
             dgvPerros.Columns.Add("fecha_ingreso", "Fecha Ingreso");
 
             dgvPerros.Columns["id_perro"].FillWeight = 10;
-            dgvPerros.Columns["edad"].FillWeight = 15;
 
             dgvPerros.CellClick += DgvPerros_CellClick;
             pnlTabla.Controls.Add(dgvPerros);
@@ -266,19 +235,6 @@ namespace RefugioGamaliel.Formularios
             }
         }
 
-        public string ObtenerEdadTexto()
-        {
-            int valor = (int)nudEdad.Value;
-            bool esAnios = cmbUnidadEdad.SelectedItem?.ToString() == "Años";
-            if (esAnios) return valor == 1 ? "1 año" : $"{valor} años";
-            return valor == 1 ? "1 mes" : $"{valor} meses";
-        }
-
-        public int ObtenerEdadEnMeses()
-        {
-            int valor = (int)nudEdad.Value;
-            return cmbUnidadEdad.SelectedItem?.ToString() == "Años" ? valor * 12 : valor;
-        }
 
         private void DgvPerros_CellClick(object? sender, DataGridViewCellEventArgs e)
         {
@@ -286,13 +242,6 @@ namespace RefugioGamaliel.Formularios
 
             DataGridViewRow fila = dgvPerros.Rows[e.RowIndex];
             txtNombrePerro.Text = fila.Cells["nombre"].Value?.ToString() ?? string.Empty;
-
-            var partes = fila.Cells["edad"].Value?.ToString()?.Split(' ');
-            if (partes != null && partes.Length == 2 && int.TryParse(partes[0], out int edad))
-            {
-                nudEdad.Value = Math.Min(edad, nudEdad.Maximum);
-                cmbUnidadEdad.SelectedIndex = partes[1].StartsWith("mes", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-            }
 
             cmbTamano.SelectedItem = fila.Cells["tamano"].Value?.ToString();
 
@@ -305,8 +254,6 @@ namespace RefugioGamaliel.Formularios
         public void LimpiarFormulario()
         {
             txtNombrePerro.Clear();
-            nudEdad.Value = 1;
-            cmbUnidadEdad.SelectedIndex = 0;
             cmbTamano.SelectedIndex = 0;
             dtpFechaIngreso.Value = DateTime.Now;
             txtNombrePerro.Focus();
@@ -340,7 +287,7 @@ namespace RefugioGamaliel.Formularios
             foreach (var p in lista)
             {
                 // Muestra "Pendiente BD" mientras tus compañeros agregan la columna en MySQL
-                dgvPerros.Rows.Add(p.IdPerro, p.Nombre, "Pendiente BD", p.Tamano, RacionTexto(p.Tamano),
+                dgvPerros.Rows.Add(p.IdPerro, p.Nombre, p.Tamano, RacionTexto(p.Tamano),
                                    p.FechaIngreso.ToString("dd/MM/yyyy"));
             }
         }

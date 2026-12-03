@@ -9,7 +9,7 @@ public static class Conexion
         Server = "mysql-48065c8-unifranz-c583.k.aivencloud.com",
         Port = 14243,
         UserID = "avnadmin",
-        Password = Secretos.Password,
+        Password = "AVNS_UdZRYXNWLAVVp1FM5ie",
         Database = "albergue_db",
         SslMode = MySqlSslMode.Required
     }.ConnectionString;
