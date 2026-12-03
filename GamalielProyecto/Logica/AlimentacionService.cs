@@ -1,140 +1,268 @@
-using MySqlConnector;
+﻿using MySqlConnector;
 using RefugioGamaliel.Datos;
 
 namespace RefugioGamaliel.Logica;
 
-public class ConsumoRegistro
+public class ResultadoConsumo
+{
+    public decimal TotalKg { get; set; }
+    public decimal StockRestanteKg { get; set; }
+    public decimal DiasAutonomia { get; set; }
+}
+
+public class ConsumoDia
 {
     public DateTime Fecha { get; set; }
-    public string Perro { get; set; } = "";
-    public string Alimento { get; set; } = "";
-    public decimal CantidadKg { get; set; }
+    public int Pequenos { get; set; }
+    public int Medianos { get; set; }
+    public int Grandes { get; set; }
+    public decimal TotalKg { get; set; }
+    public decimal? DiasAutonomia { get; set; }
 }
 
 public static class AlimentacionService
 {
-    // Ración diaria ORIENTATIVA en gramos. No sustituye la indicación de un veterinario.
-    // kcalPorKg: energía del alimento según su etiqueta. Si es 0 o menor, se usa la referencia (3500).
-    public static decimal CalcularRacionGramos(string tamano, decimal kcalPorKg = 3500m)
-    {
-        decimal baseGramos = tamano switch
-        {
-            "Pequeño" => 150m,
-            "Mediano" => 300m,
-            "Grande" => 500m,
-            _ => 0m
-        };
-        if (baseGramos == 0m) return 0m;
-        if (kcalPorKg <= 0m) kcalPorKg = 3500m;
-        return Math.Round(baseGramos * 3500m / kcalPorKg, 0);
-    }
+    private const string Pequeno = "Pequeño";
+    private const string Mediano = "Mediano";
+    private const string Grande = "Grande";
 
-    // Registra lo que comió un perro y descuenta del inventario. cantidadGramos se guarda en kg.
-    public static bool RegistrarConsumo(int idPerro, int idAlimento, decimal cantidadGramos,
-        DateTime fecha, out string error)
+    // ─────────────── CUÁNTOS PERROS HAY POR TAMAÑO ───────────────
+    public static (int Pequenos, int Medianos, int Grandes) ContarPerrosPorTamano(out string error)
     {
         error = "";
         var sesion = Sesion.Actual;
-        if (sesion == null) { error = "No hay una sesión iniciada."; return false; }
-        if (idPerro <= 0) { error = "Seleccione un perro."; return false; }
-        if (idAlimento <= 0) { error = "Seleccione un alimento."; return false; }
-        if (cantidadGramos <= 0) { error = "La cantidad debe ser mayor a 0."; return false; }
+        if (sesion == null) { error = "No hay una sesión iniciada."; return (0, 0, 0); }
 
-        decimal cantidadKg = Math.Round(cantidadGramos / 1000m, 3);
+        try
+        {
+            using var con = Conexion.ObtenerConexion();
+            con.Open();
+            const string sql = "SELECT tamano, COUNT(*) FROM perro WHERE id_albergue = @alb GROUP BY tamano";
+            using var cmd = new MySqlCommand(sql, con);
+            cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
+            using var rd = cmd.ExecuteReader();
+            return LeerConteoPerros(rd);
+        }
+        catch (Exception ex)
+        {
+            error = "No se pudo contar los perros: " + ex.Message;
+            return (0, 0, 0);
+        }
+    }
+
+    private static (int Pequenos, int Medianos, int Grandes) LeerConteoPerros(MySqlDataReader rd)
+    {
+        int p = 0, m = 0, g = 0;
+        while (rd.Read())
+        {
+            string tamano = rd.GetString(0);
+            int cant = Convert.ToInt32(rd.GetValue(1));
+            if (tamano == Pequeno) p = cant;
+            else if (tamano == Mediano) m = cant;
+            else if (tamano == Grande) g = cant;
+        }
+        return (p, m, g);
+    }
+
+    // ─────────────── STOCK ACTUAL DE UN ALIMENTO ───────────────
+    public static decimal ObtenerStock(int idAlimento, out string error)
+    {
+        error = "";
+        var sesion = Sesion.Actual;
+        if (sesion == null) { error = "No hay una sesión iniciada."; return 0; }
+
+        try
+        {
+            using var con = Conexion.ObtenerConexion();
+            con.Open();
+            const string sql = "SELECT stock_kg FROM alimento WHERE id_alimento = @id AND id_albergue = @alb";
+            using var cmd = new MySqlCommand(sql, con);
+            cmd.Parameters.AddWithValue("@id", idAlimento);
+            cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
+            var r = cmd.ExecuteScalar();
+            if (r == null) { error = "El alimento no existe."; return 0; }
+            return Convert.ToDecimal(r);
+        }
+        catch (Exception ex)
+        {
+            error = "No se pudo leer el stock: " + ex.Message;
+            return 0;
+        }
+    }
+
+    // ─────────────── REGISTRAR EL CONSUMO DE HOY ───────────────
+    // Una sola transacción: una fila por perro en consumo_diario,
+    // descuento de stock y un reporte de autonomía.
+    public static ResultadoConsumo? RegistrarConsumoDelDia(int idAlimento, decimal gramosPequeno,
+        decimal gramosMediano, decimal gramosGrande, out string error)
+    {
+        error = "";
+        var sesion = Sesion.Actual;
+        if (sesion == null) { error = "No hay una sesión iniciada."; return null; }
+        if (gramosPequeno <= 0 || gramosMediano <= 0 || gramosGrande <= 0)
+        {
+            error = "Las raciones deben ser mayores que cero.";
+            return null;
+        }
 
         try
         {
             using var con = Conexion.ObtenerConexion();
             con.Open();
             using var tx = con.BeginTransaction();
-            try
+
+            // 1. Perros del albergue
+            var perros = new List<(int Id, string Tamano)>();
+            const string sqlPerros = "SELECT id_perro, tamano FROM perro WHERE id_albergue = @alb";
+            using (var cmd = new MySqlCommand(sqlPerros, con, tx))
             {
-                // 1) El perro debe ser de este albergue
-                const string sqlPerro = "SELECT COUNT(*) FROM perro WHERE id_perro = @p AND id_albergue = @alb";
-                using (var cmdPerro = new MySqlCommand(sqlPerro, con, tx))
-                {
-                    cmdPerro.Parameters.AddWithValue("@p", idPerro);
-                    cmdPerro.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
-                    if (Convert.ToInt32(cmdPerro.ExecuteScalar()) == 0)
-                    {
-                        tx.Rollback();
-                        error = "El perro seleccionado no existe.";
-                        return false;
-                    }
-                }
-
-                // 2) Restar del stock sin dejarlo en negativo
-                const string sqlStock = @"UPDATE alimento SET stock_kg = stock_kg - @cant
-                                          WHERE id_alimento = @ali AND id_albergue = @alb AND stock_kg >= @cant";
-                using (var cmdStock = new MySqlCommand(sqlStock, con, tx))
-                {
-                    cmdStock.Parameters.AddWithValue("@cant", cantidadKg);
-                    cmdStock.Parameters.AddWithValue("@ali", idAlimento);
-                    cmdStock.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
-                    if (cmdStock.ExecuteNonQuery() == 0)
-                    {
-                        tx.Rollback();
-                        error = "No hay existencias suficientes de ese alimento.";
-                        return false;
-                    }
-                }
-
-                // 3) Registrar el consumo; si ya hay uno del mismo día, se suma
-                const string sqlBuscar = @"SELECT id_consumo FROM consumo_diario
-                                           WHERE id_perro = @p AND id_alimento = @ali AND fecha = @f
-                                           LIMIT 1";
-                object? existente;
-                using (var cmdBuscar = new MySqlCommand(sqlBuscar, con, tx))
-                {
-                    cmdBuscar.Parameters.AddWithValue("@p", idPerro);
-                    cmdBuscar.Parameters.AddWithValue("@ali", idAlimento);
-                    cmdBuscar.Parameters.AddWithValue("@f", fecha.Date);
-                    existente = cmdBuscar.ExecuteScalar();
-                }
-
-                if (existente != null && existente != DBNull.Value)
-                {
-                    const string sqlSuma = @"UPDATE consumo_diario
-                                             SET cantidad_total_kg = cantidad_total_kg + @cant
-                                             WHERE id_consumo = @id";
-                    using var cmdSuma = new MySqlCommand(sqlSuma, con, tx);
-                    cmdSuma.Parameters.AddWithValue("@cant", cantidadKg);
-                    cmdSuma.Parameters.AddWithValue("@id", Convert.ToInt32(existente));
-                    cmdSuma.ExecuteNonQuery();
-                }
-                else
-                {
-                    const string sqlNuevo = @"INSERT INTO consumo_diario (id_perro, id_alimento, fecha, cantidad_total_kg)
-                                              VALUES (@p, @ali, @f, @cant)";
-                    using var cmdNuevo = new MySqlCommand(sqlNuevo, con, tx);
-                    cmdNuevo.Parameters.AddWithValue("@p", idPerro);
-                    cmdNuevo.Parameters.AddWithValue("@ali", idAlimento);
-                    cmdNuevo.Parameters.AddWithValue("@f", fecha.Date);
-                    cmdNuevo.Parameters.AddWithValue("@cant", cantidadKg);
-                    cmdNuevo.ExecuteNonQuery();
-                }
-
-                tx.Commit();
-                return true;
+                cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
+                using var rd = cmd.ExecuteReader();
+                while (rd.Read()) perros.Add((rd.GetInt32(0), rd.GetString(1)));
             }
-            catch
+            if (perros.Count == 0) { error = "No hay perros registrados."; return null; }
+
+            // 2. Una fila de consumo por perro
+            DateTime hoy = DateTime.Today;
+            decimal total = 0;
+            const string sqlInsert = @"INSERT INTO consumo_diario (id_perro, id_alimento, fecha, cantidad_total_kg)
+                                       VALUES (@perro, @alimento, @fecha, @kg)";
+            foreach (var perro in perros)
             {
-                tx.Rollback();
-                throw;
+                decimal gramos = perro.Tamano == Pequeno ? gramosPequeno
+                               : perro.Tamano == Mediano ? gramosMediano
+                               : gramosGrande;
+                decimal kg = gramos / 1000m;
+                total += kg;
+
+                using var cmd = new MySqlCommand(sqlInsert, con, tx);
+                cmd.Parameters.AddWithValue("@perro", perro.Id);
+                cmd.Parameters.AddWithValue("@alimento", idAlimento);
+                cmd.Parameters.AddWithValue("@fecha", hoy);
+                cmd.Parameters.AddWithValue("@kg", kg);
+                try
+                {
+                    cmd.ExecuteNonQuery();
+                }
+                catch (MySqlException ex) when (ex.Number == 1062)
+                {
+                    error = "Ya se registró el consumo de hoy con este alimento.";
+                    return null;
+                }
+            }
+
+            // 3. Descontar del inventario (falla si no alcanza el stock)
+            InventarioService.RestarStock(con, tx, idAlimento, total);
+
+            // 4. Stock restante y autonomía
+            decimal stock;
+            const string sqlStock = "SELECT stock_kg FROM alimento WHERE id_alimento = @id";
+            using (var cmd = new MySqlCommand(sqlStock, con, tx))
+            {
+                cmd.Parameters.AddWithValue("@id", idAlimento);
+                stock = Convert.ToDecimal(cmd.ExecuteScalar());
+            }
+            decimal dias = total > 0 ? Math.Round(stock / total, 2) : 0;
+
+            // 5. Reporte (lo usa el Dashboard)
+            const string sqlReporte = @"INSERT INTO reporte (id_alimento, fecha_generacion, dias_autonomia, alerta_stock_bajo)
+                                        VALUES (@alimento, @fecha, @dias, @alerta)";
+            using (var cmd = new MySqlCommand(sqlReporte, con, tx))
+            {
+                cmd.Parameters.AddWithValue("@alimento", idAlimento);
+                cmd.Parameters.AddWithValue("@fecha", hoy);
+                cmd.Parameters.AddWithValue("@dias", dias);
+                cmd.Parameters.AddWithValue("@alerta", dias < 7m ? 1 : 0);
+                cmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+            return new ResultadoConsumo { TotalKg = total, StockRestanteKg = stock, DiasAutonomia = dias };
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return null;
+        }
+    }
+
+    private const string SqlHistorial = @"SELECT c.fecha,
+                                                 SUM(p.tamano = @peq), SUM(p.tamano = @med), SUM(p.tamano = @gra),
+                                                 SUM(c.cantidad_total_kg),
+                                                 (SELECT r.dias_autonomia FROM reporte r
+                                                   WHERE r.id_alimento = @ali AND r.fecha_generacion = c.fecha
+                                                   ORDER BY r.id_reporte DESC LIMIT 1)
+                                          FROM consumo_diario c
+                                          JOIN perro p ON p.id_perro = c.id_perro
+                                          WHERE p.id_albergue = @alb AND c.id_alimento = @ali
+                                          GROUP BY c.fecha
+                                          ORDER BY c.fecha DESC
+                                          LIMIT 30";
+
+    // ─────────────── CARGA COMBINADA DE LA VISTA ───────────────
+    /// <summary>Carga alimentos, conteo de perros e historial del alimento seleccionado en una sola conexión.</summary>
+    public static void ObtenerDatosPantalla(
+        int? idAlimentoActual,
+        out List<Alimento> alimentos,
+        out (int Pequenos, int Medianos, int Grandes) conteo,
+        out List<ConsumoDia> historial,
+        out int? idSeleccionado,
+        out string error)
+    {
+        error = "";
+        alimentos = new List<Alimento>();
+        conteo = (0, 0, 0);
+        historial = new List<ConsumoDia>();
+        idSeleccionado = null;
+
+        var sesion = Sesion.Actual;
+        if (sesion == null) { error = "No hay una sesión iniciada."; return; }
+
+        try
+        {
+            using var con = Conexion.ObtenerConexion();
+            con.Open();
+
+            const string sqlBase = @"SELECT id_alimento, nombre, descripcion, stock_kg, unidad_medida
+                                     FROM alimento WHERE id_albergue = @alb ORDER BY nombre;
+                                     SELECT tamano, COUNT(*) FROM perro WHERE id_albergue = @alb GROUP BY tamano;";
+            using (var cmd = new MySqlCommand(sqlBase, con))
+            {
+                cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
+                using var rd = cmd.ExecuteReader();
+                alimentos = InventarioService.LeerAlimentos(rd);
+                if (rd.NextResult())
+                    conteo = LeerConteoPerros(rd);
+            }
+
+            if (idAlimentoActual is int actual && alimentos.Exists(a => a.IdAlimento == actual))
+                idSeleccionado = actual;
+            else if (alimentos.Count > 0)
+                idSeleccionado = alimentos[0].IdAlimento;
+
+            if (idSeleccionado is int idAli)
+            {
+                using var cmdHist = new MySqlCommand(SqlHistorial, con);
+                cmdHist.Parameters.AddWithValue("@peq", Pequeno);
+                cmdHist.Parameters.AddWithValue("@med", Mediano);
+                cmdHist.Parameters.AddWithValue("@gra", Grande);
+                cmdHist.Parameters.AddWithValue("@ali", idAli);
+                cmdHist.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
+                using var rdHist = cmdHist.ExecuteReader();
+                historial = LeerHistorial(rdHist);
             }
         }
         catch (Exception ex)
         {
-            error = "No se pudo registrar el consumo: " + ex.Message;
-            return false;
+            error = "No se pudo cargar alimentación: " + ex.Message;
         }
     }
 
-    // Historial de consumo del albergue, del más reciente al más antiguo.
-    public static List<ConsumoRegistro> ListarConsumos(out string error)
+    // ─────────────── HISTORIAL DE CONSUMO ───────────────
+    public static List<ConsumoDia> ListarHistorial(int idAlimento, out string error)
     {
         error = "";
-        var lista = new List<ConsumoRegistro>();
+        var lista = new List<ConsumoDia>();
         var sesion = Sesion.Actual;
         if (sesion == null) { error = "No hay una sesión iniciada."; return lista; }
 
@@ -142,25 +270,14 @@ public static class AlimentacionService
         {
             using var con = Conexion.ObtenerConexion();
             con.Open();
-            const string sql = @"SELECT c.fecha, p.nombre, a.nombre, c.cantidad_total_kg
-                                 FROM consumo_diario c
-                                 JOIN perro p ON p.id_perro = c.id_perro
-                                 JOIN alimento a ON a.id_alimento = c.id_alimento
-                                 WHERE p.id_albergue = @alb
-                                 ORDER BY c.fecha DESC, c.id_consumo DESC";
-            using var cmd = new MySqlCommand(sql, con);
+            using var cmd = new MySqlCommand(SqlHistorial, con);
+            cmd.Parameters.AddWithValue("@peq", Pequeno);
+            cmd.Parameters.AddWithValue("@med", Mediano);
+            cmd.Parameters.AddWithValue("@gra", Grande);
+            cmd.Parameters.AddWithValue("@ali", idAlimento);
             cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
             using var rd = cmd.ExecuteReader();
-            while (rd.Read())
-            {
-                lista.Add(new ConsumoRegistro
-                {
-                    Fecha = rd.GetDateTime(0),
-                    Perro = rd.GetString(1),
-                    Alimento = rd.GetString(2),
-                    CantidadKg = rd.GetDecimal(3)
-                });
-            }
+            lista = LeerHistorial(rd);
         }
         catch (Exception ex)
         {
@@ -169,51 +286,21 @@ public static class AlimentacionService
         return lista;
     }
 
-    // Cantidad de perros por tamaño: [0]=Pequeño, [1]=Mediano, [2]=Grande
-    public static int[] ContarPerrosPorTamano(out string error)
+    private static List<ConsumoDia> LeerHistorial(MySqlDataReader rd)
     {
-        error = "";
-        var r = new int[3];
-        var sesion = Sesion.Actual;
-        if (sesion == null) { error = "No hay una sesión iniciada."; return r; }
-        try
+        var lista = new List<ConsumoDia>();
+        while (rd.Read())
         {
-            using var con = Conexion.ObtenerConexion();
-            con.Open();
-            const string sql = @"SELECT tamano, COUNT(*) FROM perro
-                                 WHERE id_albergue = @alb GROUP BY tamano";
-            using var cmd = new MySqlCommand(sql, con);
-            cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
-            using var rd = cmd.ExecuteReader();
-            while (rd.Read())
+            lista.Add(new ConsumoDia
             {
-                int n = Convert.ToInt32(rd.GetValue(1));
-                switch (rd.GetString(0))
-                {
-                    case "Pequeño": r[0] = n; break;
-                    case "Mediano": r[1] = n; break;
-                    case "Grande": r[2] = n; break;
-                }
-            }
+                Fecha = rd.GetDateTime(0),
+                Pequenos = Convert.ToInt32(rd.GetValue(1)),
+                Medianos = Convert.ToInt32(rd.GetValue(2)),
+                Grandes = Convert.ToInt32(rd.GetValue(3)),
+                TotalKg = Convert.ToDecimal(rd.GetValue(4)),
+                DiasAutonomia = rd.IsDBNull(5) ? null : Convert.ToDecimal(rd.GetValue(5))
+            });
         }
-        catch (Exception ex) { error = "No se pudo contar los perros: " + ex.Message; }
-        return r;
-    }
-
-    public static decimal StockTotalKg(out string error)
-    {
-        error = "";
-        var sesion = Sesion.Actual;
-        if (sesion == null) { error = "No hay una sesión iniciada."; return 0m; }
-        try
-        {
-            using var con = Conexion.ObtenerConexion();
-            con.Open();
-            const string sql = "SELECT COALESCE(SUM(stock_kg), 0) FROM alimento WHERE id_albergue = @alb";
-            using var cmd = new MySqlCommand(sql, con);
-            cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
-            return Convert.ToDecimal(cmd.ExecuteScalar());
-        }
-        catch (Exception ex) { error = "No se pudo leer el stock: " + ex.Message; return 0m; }
+        return lista;
     }
 }
