@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using RefugioGamaliel.Utilidades;
+using System.Collections.Generic;
 
 namespace RefugioGamaliel.Formularios;
 
@@ -25,6 +26,7 @@ public class FrmPrincipal : Form
     public Panel pnlContenedor = null!;
 
     private Form? _formularioActual;
+    private readonly Dictionary<Type, Form> _cacheFormularios = new();
 
     /// <summary>True cuando el usuario eligió "Cerrar Sesión" (FrmLogin lo usa para volver a mostrarse).</summary>
     public bool CerrandoSesion { get; private set; }
@@ -130,23 +132,33 @@ public class FrmPrincipal : Form
     /// Incrusta cualquier formulario dentro de pnlContenedor (reemplaza al anterior).
     /// Uso: AbrirFormularioHijo(new FrmPerros());
     /// </summary>
-    public void AbrirFormularioHijo(Form formHijo)
+    public void AbrirFormularioHijo<T>() where T : Form, new()
     {
+        if (_formularioActual is T)
+            return;
+
+        pnlContenedor.SuspendLayout();
+
         if (_formularioActual != null)
+            _formularioActual.Hide();
+
+        if (!_cacheFormularios.TryGetValue(typeof(T), out var formHijo) || formHijo.IsDisposed)
         {
-            pnlContenedor.Controls.Remove(_formularioActual);
-            _formularioActual.Dispose();
+            formHijo = new T
+            {
+                TopLevel = false,
+                FormBorderStyle = FormBorderStyle.None,
+                Dock = DockStyle.Fill
+            };
+            _cacheFormularios[typeof(T)] = formHijo;
+            pnlContenedor.Controls.Add(formHijo);
         }
 
         _formularioActual = formHijo;
-
-        formHijo.TopLevel = false;
-        formHijo.FormBorderStyle = FormBorderStyle.None;
-        formHijo.Dock = DockStyle.Fill;
-
-        pnlContenedor.Controls.Add(formHijo);
         formHijo.BringToFront();
         formHijo.Show();
+
+        pnlContenedor.ResumeLayout(true);
     }
 
     private void MarcarActivo(Button boton)
@@ -155,39 +167,35 @@ public class FrmPrincipal : Form
     }
 
     // ═════════════════════════ EVENTOS DE LOS BOTONES ═════════════════════════
-    // Cada botón usa un aviso temporal (FrmPendiente) hasta que exista su formulario real.
-    // Cuando lo creen, reemplacen la línea indicada en cada método.
 
     private void btnDashboard_Click(object? sender, EventArgs e)
     {
         MarcarActivo(btnDashboard);
-        // Cuando exista FrmDashboard: AbrirFormularioHijo(new FrmDashboard());
-        AbrirFormularioHijo(new FrmDashboard());
+        AbrirFormularioHijo<FrmDashboard>();
     }
 
     private void btnPerros_Click(object? sender, EventArgs e)
     {
         MarcarActivo(btnPerros);
-        // Reemplaza FrmPendiente por FrmPerros:
-        AbrirFormularioHijo(new FrmPerros());
+        AbrirFormularioHijo<FrmPerros>();
     }
 
     private void btnDonaciones_Click(object? sender, EventArgs e)
     {
         MarcarActivo(btnDonaciones);
-        AbrirFormularioHijo(new FrmDonaciones());
+        AbrirFormularioHijo<FrmDonaciones>();
     }
 
     private void btnInventario_Click(object? sender, EventArgs e)
     {
         MarcarActivo(btnInventario);
-        AbrirFormularioHijo(new FrmInventario());
+        AbrirFormularioHijo<FrmInventario>();
     }
 
     private void btnAlimentacion_Click(object? sender, EventArgs e)
     {
         MarcarActivo(btnAlimentacion);
-        AbrirFormularioHijo(new FrmAlimentacion());
+        AbrirFormularioHijo<FrmAlimentacion>();
     }
 
     private void btnCerrarSesion_Click(object? sender, EventArgs e)

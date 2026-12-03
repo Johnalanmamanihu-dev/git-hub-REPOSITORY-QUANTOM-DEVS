@@ -33,7 +33,12 @@ public class FrmDashboard : Form
     public FrmDashboard()
     {
         InicializarComponentes();
-        CargarDatos();
+        Load += async (s, e) => await CargarDatosAsync();
+        VisibleChanged += async (s, e) =>
+        {
+            if (Visible && IsHandleCreated)
+                await CargarDatosAsync();
+        };
     }
 
     // ═════════════════════════ CONSTRUCCIÓN DE LA INTERFAZ ═════════════════════════
@@ -177,27 +182,40 @@ public class FrmDashboard : Form
     // ═════════════════════════ MÉTODOS PARA EL EQUIPO ═════════════════════════
 
     /// <summary>Carga los datos reales del dashboard desde MySQL.</summary>
-    public void CargarDatos()
+    /// <summary>Carga los datos reales del dashboard desde MySQL en un solo viaje asíncrono.</summary>
+    public async Task CargarDatosAsync()
     {
-        var r = DashboardService.ObtenerResumen(out string error);
-        if (error != "") { MessageBox.Show(error); return; }
+        var datos = await DashboardService.ObtenerDashboardAsync();
+        if (!string.IsNullOrEmpty(datos.Error))
+        {
+            MessageBox.Show(this, datos.Error, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
 
-        // Sin consumo registrado no se puede estimar la autonomía:
-        // se evita la alerta falsa y se muestra "—" en la tarjeta.
+        var r = datos.Resumen;
         bool sinConsumo = r.ConsumoDiarioKg <= 0;
         decimal dias = sinConsumo ? 999m : r.StockKg / r.ConsumoDiarioKg;
+
         MostrarResumen(r.TotalPerros, r.ConsumoDiarioKg, r.StockKg, dias);
         if (sinConsumo) lblDiasAutonomia.Text = "—";
 
-        var lista = DashboardService.ListarUltimosCalculos(out string errorLista);
-        if (errorLista != "") { MessageBox.Show(errorLista); return; }
-
+        dgvUltimosCalculos.SuspendLayout();
         dgvUltimosCalculos.Rows.Clear();
-        foreach (var c in lista)
-            dgvUltimosCalculos.Rows.Add(c.Fecha.ToString("dd/MM/yyyy"), c.Alimento,
-                c.Pequenos, c.Medianos, c.Grandes,
-                c.StockKg.ToString("0.00"), c.ConsumoKg.ToString("0.00"),
-                c.DiasAutonomia.ToString("0.0"), c.StockBajo ? "Stock bajo" : "Normal");
+        foreach (var c in datos.UltimosCalculos)
+        {
+            dgvUltimosCalculos.Rows.Add(
+                c.Fecha.ToString("dd/MM/yyyy"),
+                c.Alimento,
+                c.Pequenos,
+                c.Medianos,
+                c.Grandes,
+                c.StockKg.ToString("0.00"),
+                c.ConsumoKg.ToString("0.00"),
+                c.DiasAutonomia.ToString("0.0"),
+                c.StockBajo ? "Stock bajo" : "Normal"
+            );
+        }
+        dgvUltimosCalculos.ResumeLayout();
     }
 
     /// <summary>
