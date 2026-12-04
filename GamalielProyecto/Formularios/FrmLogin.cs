@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
@@ -29,6 +29,8 @@ public class FrmLogin : Form
     public TextBox txtPassword = null!;
     public Label lblError = null!;
     public Button btnIniciarSesion = null!;
+    public Label lblOlvidoPassword = null!;
+    public Button btnModoEcologico = null!;
 
     public FrmLogin()
     {
@@ -44,7 +46,7 @@ public class FrmLogin : Form
         // ───── Formulario (escalado DPI para pantallas 125% / 150%) ─────
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Tema.AplicarFormulario(this, "Refugio Gamaliel", 420, 520);
+        Tema.AplicarFormulario(this, "Refugio Gamaliel", 420, 560);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -71,7 +73,7 @@ public class FrmLogin : Form
 
         // ───── Contenedor con sombra + tarjeta blanca ─────
         const int anchoTarjeta = 340;
-        const int altoTarjeta = 282;
+        const int altoTarjeta = 312;
         const int margenSombra = 12;
         const int margenX = 20;
         const int anchoCampo = anchoTarjeta - (margenX * 2); // 300
@@ -109,12 +111,26 @@ public class FrmLogin : Form
         campoPassword.Location = new Point(margenX, 130);
         txtPassword.TabIndex = 1;
 
+        lblOlvidoPassword = new Label
+        {
+            Text = "¿Olvidaste tu contraseña?",
+            AutoSize = true,
+            Location = new Point(margenX, 176),
+            Font = Tema.Fuente(9.5f),
+            ForeColor = Tema.Secundario,
+            BackColor = Color.Transparent,
+            Cursor = Cursors.Hand
+        };
+        lblOlvidoPassword.MouseEnter += (s, e) => lblOlvidoPassword.Font = Tema.Fuente(9.5f, FontStyle.Underline);
+        lblOlvidoPassword.MouseLeave += (s, e) => lblOlvidoPassword.Font = Tema.Fuente(9.5f);
+        lblOlvidoPassword.Click += lblOlvidoPassword_Click;
+
         lblError = new Label
         {
             Text = string.Empty,
             AutoSize = false,
             Size = new Size(anchoCampo, 26),
-            Location = new Point(margenX, 176),
+            Location = new Point(margenX, 202),
             Font = Tema.Fuente(9.5f),
             ForeColor = Tema.Alerta,
             BackColor = Color.Transparent,
@@ -127,7 +143,7 @@ public class FrmLogin : Form
         {
             Text = "Iniciar Sesión",
             Size = new Size(anchoBoton, 46),
-            Location = new Point((anchoTarjeta - anchoBoton) / 2, 212),
+            Location = new Point((anchoTarjeta - anchoBoton) / 2, 248),
             BackColor = Tema.Secundario,
             ForeColor = Color.White,
             Font = Tema.Fuente(12f),
@@ -141,11 +157,19 @@ public class FrmLogin : Form
         {
             lblCorreo, campoCorreo,
             lblPassword, campoPassword,
+            lblOlvidoPassword,
             lblError,
             btnIniciarSesion
         });
 
+        btnModoEcologico = Tema.BotonExito("Modo Ecológico", 160, 32);
+        btnModoEcologico.Location = new Point((ClientSize.Width - 160) / 2, 514);
+        btnModoEcologico.Font = Tema.Fuente(9f, FontStyle.Bold);
+        btnModoEcologico.TabStop = false;
+        btnModoEcologico.Click += btnModoEcologico_Click;
+
         // ───── Composición del formulario ─────
+        Controls.Add(btnModoEcologico);
         Controls.Add(pnlSombra);
         Controls.Add(pnlEncabezado);
 
@@ -183,6 +207,7 @@ public class FrmLogin : Form
                 // "Cerrar Sesión": vuelve a mostrar el login limpio
                 txtPassword.Clear();
                 ActiveControl = txtCorreo;
+                AplicarModoActual();
                 Show();
             }
             else
@@ -195,6 +220,29 @@ public class FrmLogin : Form
     }
             
     
+
+    private void lblOlvidoPassword_Click(object? sender, EventArgs e)
+    {
+        using var ventana = new FrmContacto(
+            "Recuperar acceso",
+            "PARA RECUPERAR EL ACCESO A SU CUENTA COMUNÍQUESE CON EL NÚMERO:",
+            "+591 77777777");
+        ventana.ShowDialog(this);
+    }
+
+    private void btnModoEcologico_Click(object? sender, EventArgs e)
+    {
+        Tema.CambiarModo();
+        AplicarModoActual();
+    }
+
+    private void AplicarModoActual()
+    {
+        Tema.AplicarModo(this);
+        btnModoEcologico.Text = Tema.Oscuro ? "Modo Claro" : "Modo Ecológico";
+        AplicarEstiloBarraTitulo();
+        Invalidate(true);
+    }
 
     // ═════════════════════════ MÉTODOS DE APOYO PARA EL EQUIPO ═════════════════════════
 

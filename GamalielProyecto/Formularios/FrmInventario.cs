@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using RefugioGamaliel.Logica;
 using RefugioGamaliel.Utilidades;
@@ -24,18 +25,20 @@ public class FrmInventario : Form
     public DataGridView dgvInventario = null!;
 
     private int? _idSeleccionado = null;
+    private int _cargaVersion;
 
     public FrmInventario()
     {
         InicializarComponentes();
         btnAgregarAlimento.Click += BtnAgregarAlimento_Click;
         btnActualizarStock.Click += BtnActualizarStock_Click;
-        CargarDatos();
     }
 
     private void InicializarComponentes()
     {
         SuspendLayout();
+        ClientSize = new Size(900, 650);
+        MinimumSize = new Size(860, 580);
 
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -136,42 +139,30 @@ public class FrmInventario : Form
         btnAgregarAlimento = new Button
         {
             Text = "Agregar Alimento",
-            BackColor = Tema.Secundario, // Naranja #E67E22
-            ForeColor = Color.White,
             Location = new Point(620, 45),
             Size = new Size(205, 36),
-            FlatStyle = FlatStyle.Flat,
-            Font = Tema.Fuente(9.5f, FontStyle.Bold),
-            Cursor = Cursors.Hand
+            Font = Tema.Fuente(9.5f, FontStyle.Bold)
         };
-        btnAgregarAlimento.FlatAppearance.BorderSize = 0;
+        Tema.EstilizarBoton(btnAgregarAlimento, Tema.Secundario);
 
         btnActualizarStock = new Button
         {
             Text = "Actualizar Stock",
-            BackColor = Tema.Primario, // Azul #1E3A5F
-            ForeColor = Color.White,
             Location = new Point(620, 88),
             Size = new Size(140, 36),
-            FlatStyle = FlatStyle.Flat,
-            Font = Tema.Fuente(9.5f, FontStyle.Bold),
-            Cursor = Cursors.Hand
+            Font = Tema.Fuente(9.5f, FontStyle.Bold)
         };
-        btnActualizarStock.FlatAppearance.BorderSize = 0;
+        Tema.EstilizarBoton(btnActualizarStock, Tema.AzulAcero);
 
         btnLimpiar = new Button
         {
             Text = "Limpiar",
-            BackColor = Color.FromArgb(224, 230, 237),
-            ForeColor = Tema.TextoPrincipal,
             Location = new Point(765, 88),
             Size = new Size(60, 36),
-            FlatStyle = FlatStyle.Flat,
-            Font = Tema.Fuente(9f, FontStyle.Bold),
-            Cursor = Cursors.Hand
+            Font = Tema.Fuente(9f, FontStyle.Bold)
         };
-        btnLimpiar.FlatAppearance.BorderSize = 0;
-        btnLimpiar.Click += (s, e) => LimpiarFormulario();
+        Tema.EstilizarBoton(btnLimpiar, Tema.Neutro, Tema.TextoPrincipal);
+        btnLimpiar.Click += BtnLimpiar_Click;
 
         // Nota visual de unidad estándar
         var lblNotaUnidad = new Label
@@ -209,6 +200,7 @@ public class FrmInventario : Form
         var pnlTabla = new Panel
         {
             BackColor = Color.White,
+            Padding = new Padding(10),
             Location = new Point(25, 280),
             Size = new Size(850, 325),
             Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
@@ -224,16 +216,22 @@ public class FrmInventario : Form
             ReadOnly = true,
             RowHeadersVisible = false,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            MultiSelect = false,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
             EnableHeadersVisualStyles = false,
             RowTemplate = { Height = 36 }
         };
 
         // Cabecera #1E3A5F
+        Tema.HabilitarDobleBuffer(dgvInventario);
         dgvInventario.ColumnHeadersDefaultCellStyle.BackColor = Tema.Primario;
         dgvInventario.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
         dgvInventario.ColumnHeadersDefaultCellStyle.Font = Tema.Fuente(10f, FontStyle.Bold);
-        dgvInventario.ColumnHeadersHeight = 40;
+        dgvInventario.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+        dgvInventario.ColumnHeadersHeight = 52;
+        dgvInventario.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
+        dgvInventario.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        dgvInventario.ScrollBars = ScrollBars.Both;
 
         // Filas alternas
         dgvInventario.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
@@ -247,13 +245,20 @@ public class FrmInventario : Form
         dgvInventario.Columns.Add("stock_kg", "Stock Disponible (kg)");
         dgvInventario.Columns.Add("unidad_medida", "Unidad");
 
-        dgvInventario.Columns["id_alimento"].FillWeight = 10;
-        dgvInventario.Columns["nombre"].FillWeight = 25;
-        dgvInventario.Columns["descripcion"].FillWeight = 35;
-        dgvInventario.Columns["stock_kg"].FillWeight = 18;
-        dgvInventario.Columns["unidad_medida"].FillWeight = 12;
+        
 
-        // Al hacer clic en una fila, carga los datos arriba para facilitar "Actualizar Stock"
+        // Distribución proporcional: conserva legibles los encabezados y datos.
+        dgvInventario.Columns["id_alimento"].FillWeight = 8;
+        dgvInventario.Columns["id_alimento"].MinimumWidth = 45;
+        dgvInventario.Columns["nombre"].FillWeight = 22;
+        dgvInventario.Columns["nombre"].MinimumWidth = 85;
+        dgvInventario.Columns["descripcion"].FillWeight = 32;
+        dgvInventario.Columns["descripcion"].MinimumWidth = 85;
+        dgvInventario.Columns["stock_kg"].FillWeight = 22;
+        dgvInventario.Columns["stock_kg"].MinimumWidth = 85;
+        dgvInventario.Columns["unidad_medida"].FillWeight = 16;
+        dgvInventario.Columns["unidad_medida"].MinimumWidth = 85;
+// Al hacer clic en una fila, carga los datos arriba para facilitar "Actualizar Stock"
         dgvInventario.CellClick += DgvInventario_CellClick;
 
         pnlTabla.Controls.Add(dgvInventario);
@@ -275,6 +280,32 @@ public class FrmInventario : Form
         txtStockInicial.Text = fila.Cells["stock_kg"].Value?.ToString() ?? string.Empty;
     }
 
+    private void BtnLimpiar_Click(object? sender, EventArgs e)
+    {
+        if (dgvInventario.SelectedRows.Count == 0)
+        {
+            MessageBox.Show("Seleccione una fila completa de la tabla para eliminarla.", "Sin selección", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var fila = dgvInventario.SelectedRows[0];
+        int id = Convert.ToInt32(fila.Cells["id_alimento"].Value);
+        var confirmacion = MessageBox.Show(
+            "¿Está seguro de eliminar la fila seleccionada? Esta acción no se puede deshacer.",
+            "Confirmar eliminación", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (confirmacion != DialogResult.Yes) return;
+
+        if (!InventarioService.Eliminar(id, out string error))
+        {
+            MessageBox.Show(error, "No se pudo eliminar", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        LimpiarFormulario();
+        CargarDatos();
+        MessageBox.Show("La fila seleccionada fue eliminada correctamente.", "Eliminación completada", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
     public void LimpiarFormulario()
     {
         _idSeleccionado = null;
@@ -284,14 +315,26 @@ public class FrmInventario : Form
         txtNombreAlimento.Focus();
     }
 
-    public void CargarDatos()
+    public async void CargarDatos()
     {
-        var lista = InventarioService.Listar(out string error);
-        if (error != "") { MessageBox.Show(error); return; }
+        int version = ++_cargaVersion;
 
+        var resultado = await Task.Run(() =>
+        {
+            var lista = InventarioService.Listar(out string error);
+            return (lista, error);
+        });
+
+        if (IsDisposed || Disposing || version != _cargaVersion)
+            return;
+
+        if (resultado.error != "") { MessageBox.Show(resultado.error); return; }
+
+        dgvInventario.SuspendLayout();
         dgvInventario.Rows.Clear();
-        foreach (var a in lista)
+        foreach (var a in resultado.lista)
             dgvInventario.Rows.Add(a.IdAlimento, a.Nombre, a.Descripcion, a.StockKg.ToString("0.00"), a.UnidadMedida);
+        dgvInventario.ResumeLayout();
     }
 
     // Acepta "25.5" y "25,5"

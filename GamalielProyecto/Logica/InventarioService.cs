@@ -1,4 +1,4 @@
-﻿using MySqlConnector;
+using MySqlConnector;
 using RefugioGamaliel.Datos;
 
 namespace RefugioGamaliel.Logica;
@@ -33,21 +33,28 @@ public static class InventarioService
             using var cmd = new MySqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
             using var rd = cmd.ExecuteReader();
-            while (rd.Read())
-            {
-                lista.Add(new Alimento
-                {
-                    IdAlimento = rd.GetInt32(0),
-                    Nombre = rd.GetString(1),
-                    Descripcion = rd.IsDBNull(2) ? "" : rd.GetString(2),
-                    StockKg = rd.GetDecimal(3),
-                    UnidadMedida = rd.GetString(4)
-                });
-            }
+            lista = LeerAlimentos(rd);
         }
         catch (Exception ex)
         {
             error = "No se pudo cargar el inventario: " + ex.Message;
+        }
+        return lista;
+    }
+
+    internal static List<Alimento> LeerAlimentos(MySqlDataReader rd)
+    {
+        var lista = new List<Alimento>();
+        while (rd.Read())
+        {
+            lista.Add(new Alimento
+            {
+                IdAlimento = rd.GetInt32(0),
+                Nombre = rd.GetString(1),
+                Descripcion = rd.IsDBNull(2) ? "" : rd.GetString(2),
+                StockKg = rd.GetDecimal(3),
+                UnidadMedida = rd.GetString(4)
+            });
         }
         return lista;
     }
@@ -94,6 +101,35 @@ public static class InventarioService
             error = "No se pudo guardar: " + ex.Message;
             return false;
         }
+    }
+
+    // ───────────────────────── ELIMINAR ─────────────────────────
+    public static bool Eliminar(int idAlimento, out string error)
+    {
+        error = "";
+        var sesion = Sesion.Actual;
+        if (sesion == null) { error = "No hay una sesión iniciada."; return false; }
+        try
+        {
+            using var con = Conexion.ObtenerConexion();
+            con.Open();
+            const string sql = "DELETE FROM alimento WHERE id_alimento = @id AND id_albergue = @alb";
+            using var cmd = new MySqlCommand(sql, con);
+            cmd.Parameters.AddWithValue("@id", idAlimento);
+            cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
+            if (cmd.ExecuteNonQuery() != 1)
+            {
+                error = "El alimento ya no existe o no pertenece a este refugio.";
+                return false;
+            }
+            return true;
+        }
+        catch (MySqlException ex) when (ex.Number == 1451)
+        {
+            error = "No se puede eliminar este alimento porque tiene registros relacionados (donaciones o alimentación).";
+            return false;
+        }
+        catch (Exception ex) { error = "No se pudo eliminar el alimento: " + ex.Message; return false; }
     }
 
     // ─────────────── MODIFICAR (corrección manual de datos y stock) ───────────────

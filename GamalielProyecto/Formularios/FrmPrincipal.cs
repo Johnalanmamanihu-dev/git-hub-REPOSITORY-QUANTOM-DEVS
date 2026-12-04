@@ -1,9 +1,9 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using RefugioGamaliel.Utilidades;
-using System.Collections.Generic;
 
 namespace RefugioGamaliel.Formularios;
 
@@ -23,10 +23,13 @@ public class FrmPrincipal : Form
     public Button btnInventario = null!;
     public Button btnAlimentacion = null!;
     public Button btnCerrarSesion = null!;
+    public Button btnModoEcologico = null!;
     public Panel pnlContenedor = null!;
 
     private Form? _formularioActual;
+    private Button? _botonActivo;
     private readonly Dictionary<Type, Form> _cacheFormularios = new();
+    private readonly Dictionary<Form, bool> _temaPorFormulario = new();
 
     /// <summary>True cuando el usuario eligió "Cerrar Sesión" (FrmLogin lo usa para volver a mostrarse).</summary>
     public bool CerrandoSesion { get; private set; }
@@ -45,10 +48,10 @@ public class FrmPrincipal : Form
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Tema.AplicarFormulario(this, "Refugio Gamaliel - Control de alimento y donaciones", 1150, 700);
-        MinimumSize = new Size(1000, 640);
+        MinimumSize = new Size(1150, 720);
 
         // ───── Panel derecho: contenedor de formularios hijos ─────
-        pnlContenedor = new Panel
+        pnlContenedor = new PanelDobleBuffer
         {
             Dock = DockStyle.Fill,
             BackColor = Tema.Fondo
@@ -97,7 +100,15 @@ public class FrmPrincipal : Form
         btnCerrarSesion.FlatAppearance.MouseOverBackColor = Tema.Alerta;
         btnCerrarSesion.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(Tema.Alerta, 0.1f);
 
+        btnModoEcologico = Tema.BotonMenu(Tema.Oscuro ? "Modo Claro" : "Modo Ecológico");
+        btnModoEcologico.Dock = DockStyle.Bottom;
+        btnModoEcologico.Height = 54;
+        btnModoEcologico.BackColor = Tema.Exito;
+        btnModoEcologico.FlatAppearance.MouseOverBackColor = ControlPaint.Dark(Tema.Exito, 0.1f);
+        btnModoEcologico.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(Tema.Exito, 0.2f);
+
         btnDashboard.Click += btnDashboard_Click;
+        btnModoEcologico.Click += btnModoEcologico_Click;
         btnPerros.Click += btnPerros_Click;
         btnDonaciones.Click += btnDonaciones_Click;
         btnInventario.Click += btnInventario_Click;
@@ -107,6 +118,7 @@ public class FrmPrincipal : Form
 
         pnlMenuLateral.Controls.AddRange(new Control[]
         {
+            btnModoEcologico,
             btnCerrarSesion,
             btnAlimentacion,
             btnInventario,
@@ -129,40 +141,105 @@ public class FrmPrincipal : Form
     // ═════════════════════════ NAVEGACIÓN ═════════════════════════
 
     /// <summary>
-    /// Incrusta cualquier formulario dentro de pnlContenedor (reemplaza al anterior).
-    /// Uso: AbrirFormularioHijo(new FrmPerros());
+    /// Muestra un formulario hijo reutilizando su instancia en caché para que el cambio
+    /// de pestaña sea instantáneo y recargando sus datos en segundo plano sin congelar la UI.
     /// </summary>
-    public void AbrirFormularioHijo<T>() where T : Form, new()
+    private void MostrarFormulario<T>(Func<T> crear) where T : Form
     {
-        if (_formularioActual is T)
+        var tipo = typeof(T);
+        if (!_cacheFormularios.TryGetValue(tipo, out var formHijo) || formHijo.IsDisposed)
+        {
+            formHijo = crear();
+            formHijo.TopLevel = false;
+            formHijo.FormBorderStyle = FormBorderStyle.None;
+            formHijo.Dock = DockStyle.Fill;
+            _cacheFormularios[tipo] = formHijo;
+            _temaPorFormulario[formHijo] = false; // Los formularios se construyen inicialmente en modo claro
+        }
+
+        if (_formularioActual == formHijo)
             return;
 
         pnlContenedor.SuspendLayout();
-
-        if (_formularioActual != null)
-            _formularioActual.Hide();
-
-        if (!_cacheFormularios.TryGetValue(typeof(T), out var formHijo) || formHijo.IsDisposed)
+        try
         {
-            formHijo = new T
+            if (!_temaPorFormulario.TryGetValue(formHijo, out bool oscuroAplicado) || oscuroAplicado != Tema.Oscuro)
             {
-                TopLevel = false,
-                FormBorderStyle = FormBorderStyle.None,
-                Dock = DockStyle.Fill
-            };
-            _cacheFormularios[typeof(T)] = formHijo;
-            pnlContenedor.Controls.Add(formHijo);
+                Tema.AplicarModo(formHijo);
+                _temaPorFormulario[formHijo] = Tema.Oscuro;
+            }
+
+            if (formHijo.Parent != pnlContenedor)
+                pnlContenedor.Controls.Add(formHijo);
+
+            if (_formularioActual != null && !_formularioActual.IsDisposed)
+                _formularioActual.Hide();
+
+            _formularioActual = formHijo;
+            formHijo.BringToFront();
+            formHijo.Show();
+        }
+        finally
+        {
+            pnlContenedor.ResumeLayout(true);
         }
 
-        _formularioActual = formHijo;
-        formHijo.BringToFront();
-        formHijo.Show();
+        RefrescarFormulario(formHijo);
+    }
 
-        pnlContenedor.ResumeLayout(true);
+    /// <summary>
+    /// Incrusta cualquier formulario externo dentro de pnlContenedor.
+    /// </summary>
+    public void AbrirFormularioHijo(Form formHijo)
+    {
+        pnlContenedor.SuspendLayout();
+        try
+        {
+            if (_formularioActual != null && !_formularioActual.IsDisposed)
+                _formularioActual.Hide();
+
+            _formularioActual = formHijo;
+            Tema.AplicarModo(formHijo);
+
+            formHijo.TopLevel = false;
+            formHijo.FormBorderStyle = FormBorderStyle.None;
+            formHijo.Dock = DockStyle.Fill;
+
+            pnlContenedor.Controls.Add(formHijo);
+            formHijo.BringToFront();
+            formHijo.Show();
+        }
+        finally
+        {
+            pnlContenedor.ResumeLayout(true);
+        }
+    }
+
+    private static void RefrescarFormulario(Form form)
+    {
+        switch (form)
+        {
+            case FrmDashboard f:
+                f.CargarDatos();
+                break;
+            case FrmPerros f:
+                f.CargarPerros();
+                break;
+            case FrmDonaciones f:
+                f.CargarDatos();
+                break;
+            case FrmInventario f:
+                f.CargarDatos();
+                break;
+            case FrmAlimentacion f:
+                f.CargarDatos();
+                break;
+        }
     }
 
     private void MarcarActivo(Button boton)
     {
+        _botonActivo = boton;
         Tema.MarcarMenuActivo(boton, btnDashboard, btnPerros, btnDonaciones, btnInventario, btnAlimentacion);
     }
 
@@ -171,31 +248,55 @@ public class FrmPrincipal : Form
     private void btnDashboard_Click(object? sender, EventArgs e)
     {
         MarcarActivo(btnDashboard);
-        AbrirFormularioHijo<FrmDashboard>();
+        MostrarFormulario(() => new FrmDashboard());
     }
 
     private void btnPerros_Click(object? sender, EventArgs e)
     {
         MarcarActivo(btnPerros);
-        AbrirFormularioHijo<FrmPerros>();
+        MostrarFormulario(() => new FrmPerros());
     }
 
     private void btnDonaciones_Click(object? sender, EventArgs e)
     {
         MarcarActivo(btnDonaciones);
-        AbrirFormularioHijo<FrmDonaciones>();
+        MostrarFormulario(() => new FrmDonaciones());
     }
 
     private void btnInventario_Click(object? sender, EventArgs e)
     {
         MarcarActivo(btnInventario);
-        AbrirFormularioHijo<FrmInventario>();
+        MostrarFormulario(() => new FrmInventario());
     }
 
     private void btnAlimentacion_Click(object? sender, EventArgs e)
     {
         MarcarActivo(btnAlimentacion);
-        AbrirFormularioHijo<FrmAlimentacion>();
+        MostrarFormulario(() => new FrmAlimentacion());
+    }
+
+    private void btnModoEcologico_Click(object? sender, EventArgs e)
+    {
+        Tema.CambiarModo();
+
+        BackColor = Tema.Fondo;
+        ForeColor = Tema.TextoPrincipal;
+        pnlContenedor.BackColor = Tema.Fondo;
+        Tema.AplicarModo(pnlMenuLateral);
+        btnCerrarSesion.FlatAppearance.MouseOverBackColor = Tema.Alerta;
+        btnCerrarSesion.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(Tema.Alerta, 0.1f);
+        btnModoEcologico.Text = Tema.Oscuro ? "Modo Claro" : "Modo Ecológico";
+        pnlLogo.Invalidate();
+
+        if (_botonActivo != null)
+            Tema.MarcarMenuActivo(_botonActivo, btnDashboard, btnPerros, btnDonaciones, btnInventario, btnAlimentacion);
+
+        if (_formularioActual != null && !_formularioActual.IsDisposed)
+        {
+            Tema.AplicarModo(_formularioActual);
+            _temaPorFormulario[_formularioActual] = Tema.Oscuro;
+            _formularioActual.Invalidate(true);
+        }
     }
 
     private void btnCerrarSesion_Click(object? sender, EventArgs e)

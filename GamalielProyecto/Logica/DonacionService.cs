@@ -1,4 +1,4 @@
-﻿using MySqlConnector;
+using MySqlConnector;
 using RefugioGamaliel.Datos;
 
 namespace RefugioGamaliel.Logica;
@@ -62,6 +62,60 @@ public static class DonacionService
         }
     }
 
+    // ───────────────────────── ELIMINAR ─────────────────────────
+    // Elimina la donación y descuenta del inventario la cantidad que esa donación había sumado.
+    public static bool Eliminar(int idDonacion, out string error)
+    {
+        error = "";
+        var sesion = Sesion.Actual;
+        if (sesion == null) { error = "No hay una sesión iniciada."; return false; }
+        try
+        {
+            using var con = Conexion.ObtenerConexion();
+            con.Open();
+            using var tx = con.BeginTransaction();
+
+            const string buscar = @"SELECT d.id_alimento, d.cantidad_donada_kg
+                                    FROM donacion d JOIN alimento a ON a.id_alimento = d.id_alimento
+                                    WHERE d.id_donacion = @id AND a.id_albergue = @alb FOR UPDATE";
+            int idAlimento;
+            decimal cantidad;
+            using (var cmd = new MySqlCommand(buscar, con, tx))
+            {
+                cmd.Parameters.AddWithValue("@id", idDonacion);
+                cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
+                using var rd = cmd.ExecuteReader();
+                if (!rd.Read()) { error = "La donación seleccionada ya no existe."; return false; }
+                idAlimento = rd.GetInt32(0);
+                cantidad = rd.GetDecimal(1);
+            }
+
+            const string descontar = @"UPDATE alimento SET stock_kg = stock_kg - @kg
+                                       WHERE id_alimento = @alimento AND id_albergue = @alb AND stock_kg >= @kg";
+            using (var cmd = new MySqlCommand(descontar, con, tx))
+            {
+                cmd.Parameters.AddWithValue("@kg", cantidad);
+                cmd.Parameters.AddWithValue("@alimento", idAlimento);
+                cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
+                if (cmd.ExecuteNonQuery() != 1)
+                {
+                    tx.Rollback();
+                    error = "No se puede eliminar esta donación porque parte de ese alimento ya fue consumido o retirado del inventario.";
+                    return false;
+                }
+            }
+
+            using (var cmd = new MySqlCommand("DELETE FROM donacion WHERE id_donacion = @id", con, tx))
+            {
+                cmd.Parameters.AddWithValue("@id", idDonacion);
+                if (cmd.ExecuteNonQuery() != 1) { tx.Rollback(); error = "No se encontró la donación para eliminar."; return false; }
+            }
+            tx.Commit();
+            return true;
+        }
+        catch (Exception ex) { error = "No se pudo eliminar la donación: " + ex.Message; return false; }
+    }
+
     private static int ObtenerOCrearDonante(MySqlConnection con, MySqlTransaction tx,
                                             int idAlbergue, string nombre, string tipo)
     {
@@ -89,6 +143,45 @@ public static class DonacionService
         }
     }
 
+    private const string SqlHistorial = @"SELECT d.id_donacion, dn.nombre_razon_social, dn.tipo_donante,
+                                                 a.nombre, d.cantidad_donada_kg, d.fecha_donacion, u.nombre_completo
+                                          FROM donacion d
+                                          JOIN donante dn ON dn.id_donante = d.id_donante
+                                          JOIN alimento a ON a.id_alimento = d.id_alimento
+                                          JOIN usuario u ON u.id_usuario = d.id_usuario
+                                          WHERE a.id_albergue = @alb
+                                          ORDER BY d.fecha_donacion DESC, d.id_donacion DESC";
+
+    // ───────────────────────── CARGA COMBINADA ─────────────────────────
+    /// <summary>Carga alimentos y donaciones en una sola conexión y un único viaje de red.</summary>
+    public static void ObtenerDatosPantalla(out List<Alimento> alimentos, out List<DonacionRegistro> historial, out string error)
+    {
+        error = "";
+        alimentos = new List<Alimento>();
+        historial = new List<DonacionRegistro>();
+        var sesion = Sesion.Actual;
+        if (sesion == null) { error = "No hay una sesión iniciada."; return; }
+
+        try
+        {
+            using var con = Conexion.ObtenerConexion();
+            con.Open();
+            const string sql = @"SELECT id_alimento, nombre, descripcion, stock_kg, unidad_medida
+                                 FROM alimento WHERE id_albergue = @alb ORDER BY nombre;
+                                 " + SqlHistorial;
+            using var cmd = new MySqlCommand(sql, con);
+            cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
+            using var rd = cmd.ExecuteReader();
+            alimentos = InventarioService.LeerAlimentos(rd);
+            if (rd.NextResult())
+                historial = LeerHistorial(rd);
+        }
+        catch (Exception ex)
+        {
+            error = "No se pudo cargar donaciones: " + ex.Message;
+        }
+    }
+
     // ───────────────────────── HISTORIAL ─────────────────────────
     public static List<DonacionRegistro> Listar(out string error)
     {
@@ -101,34 +194,33 @@ public static class DonacionService
         {
             using var con = Conexion.ObtenerConexion();
             con.Open();
-            const string sql = @"SELECT d.id_donacion, dn.nombre_razon_social, dn.tipo_donante,
-                                        a.nombre, d.cantidad_donada_kg, d.fecha_donacion, u.nombre_completo
-                                 FROM donacion d
-                                 JOIN donante dn ON dn.id_donante = d.id_donante
-                                 JOIN alimento a ON a.id_alimento = d.id_alimento
-                                 JOIN usuario u ON u.id_usuario = d.id_usuario
-                                 WHERE a.id_albergue = @alb
-                                 ORDER BY d.fecha_donacion DESC, d.id_donacion DESC";
-            using var cmd = new MySqlCommand(sql, con);
+            using var cmd = new MySqlCommand(SqlHistorial, con);
             cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
             using var rd = cmd.ExecuteReader();
-            while (rd.Read())
-            {
-                lista.Add(new DonacionRegistro
-                {
-                    IdDonacion = rd.GetInt32(0),
-                    Donante = rd.GetString(1),
-                    TipoDonante = rd.GetString(2),
-                    Alimento = rd.GetString(3),
-                    CantidadKg = rd.GetDecimal(4),
-                    Fecha = rd.GetDateTime(5),
-                    ValidadoPor = rd.GetString(6)
-                });
-            }
+            lista = LeerHistorial(rd);
         }
         catch (Exception ex)
         {
             error = "No se pudo cargar el historial: " + ex.Message;
+        }
+        return lista;
+    }
+
+    private static List<DonacionRegistro> LeerHistorial(MySqlDataReader rd)
+    {
+        var lista = new List<DonacionRegistro>();
+        while (rd.Read())
+        {
+            lista.Add(new DonacionRegistro
+            {
+                IdDonacion = rd.GetInt32(0),
+                Donante = rd.GetString(1),
+                TipoDonante = rd.GetString(2),
+                Alimento = rd.GetString(3),
+                CantidadKg = rd.GetDecimal(4),
+                Fecha = rd.GetDateTime(5),
+                ValidadoPor = rd.GetString(6)
+            });
         }
         return lista;
     }

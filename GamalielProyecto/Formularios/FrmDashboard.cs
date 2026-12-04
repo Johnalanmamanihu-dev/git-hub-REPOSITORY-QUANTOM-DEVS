@@ -1,5 +1,7 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using RefugioGamaliel.Logica;
 using RefugioGamaliel.Utilidades;
@@ -15,6 +17,7 @@ public class FrmDashboard : Form
 {
     // ───────────── Controles públicos (para conectar MySQL) ─────────────
     public Label lblTituloPagina = null!;
+    public Label lblAsistencia = null!;
     public TableLayoutPanel tblTarjetas = null!;
     public Label lblTotalPerros = null!;
     public Label lblConsumoDiario = null!;
@@ -29,26 +32,21 @@ public class FrmDashboard : Form
     private TableLayoutPanel tblRaiz = null!;
     private Panel pnlFranjaDias = null!;
     private const float AltoFilaAlerta = 72f;
+    private int _cargaVersion;
 
     public FrmDashboard()
     {
         InicializarComponentes();
-        Load += async (s, e) => await CargarDatosAsync();
-        VisibleChanged += async (s, e) =>
-        {
-            if (Visible && IsHandleCreated)
-                await CargarDatosAsync();
-        };
     }
 
     // ═════════════════════════ CONSTRUCCIÓN DE LA INTERFAZ ═════════════════════════
     private void InicializarComponentes()
     {
         SuspendLayout();
-
+        Tema.AplicarFormulario(this, "Dashboard", 920, 650);
+        MinimumSize = new Size(860, 580);
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Tema.AplicarFormulario(this, "Dashboard", 920, 700);
         FormBorderStyle = FormBorderStyle.None;
 
         // ───── Contenedor raíz: 5 filas ─────
@@ -63,7 +61,7 @@ public class FrmDashboard : Form
         tblRaiz.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         tblRaiz.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));              // título
         tblRaiz.RowStyles.Add(new RowStyle(SizeType.Absolute, 128));             // tarjetas
-        tblRaiz.RowStyles.Add(new RowStyle(SizeType.Absolute, AltoFilaAlerta));  // alerta
+        tblRaiz.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));               // alerta (oculta hasta cargar)
         tblRaiz.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));              // título del historial
         tblRaiz.RowStyles.Add(new RowStyle(SizeType.Percent, 100));              // tabla
 
@@ -73,7 +71,32 @@ public class FrmDashboard : Form
         lblTituloPagina.Dock = DockStyle.Fill;
         lblTituloPagina.Margin = Padding.Empty;
         lblTituloPagina.TextAlign = ContentAlignment.MiddleLeft;
-        tblRaiz.Controls.Add(lblTituloPagina, 0, 0);
+
+        lblAsistencia = new Label
+        {
+            Text = "ASISTENCIA Y AYUDA",
+            AutoSize = false,
+            Dock = DockStyle.Right,
+            Width = 160,
+            TextAlign = ContentAlignment.TopRight,
+            Font = Tema.Fuente(8f, FontStyle.Bold),
+            ForeColor = Tema.Alerta,
+            BackColor = Color.Transparent,
+            Cursor = Cursors.Hand
+        };
+        lblAsistencia.MouseEnter += (s, e) => lblAsistencia.Font = Tema.Fuente(8f, FontStyle.Bold | FontStyle.Underline);
+        lblAsistencia.MouseLeave += (s, e) => lblAsistencia.Font = Tema.Fuente(8f, FontStyle.Bold);
+        lblAsistencia.Click += lblAsistencia_Click;
+
+        var pnlCabecera = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Margin = Padding.Empty,
+            BackColor = Tema.Fondo
+        };
+        pnlCabecera.Controls.Add(lblTituloPagina);
+        pnlCabecera.Controls.Add(lblAsistencia);
+        tblRaiz.Controls.Add(pnlCabecera, 0, 0);
 
         // ───── Fila 1: 4 tarjetas iguales (con separadores de 16 px) ─────
         tblTarjetas = new TableLayoutPanel
@@ -92,10 +115,10 @@ public class FrmDashboard : Form
         }
         tblTarjetas.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        tblTarjetas.Controls.Add(CrearTarjetaResumen("Perros Alojados", "45", Tema.Primario, out lblTotalPerros, out _), 0, 0);
-        tblTarjetas.Controls.Add(CrearTarjetaResumen("Consumo Diario", "12.5 kg/día", Tema.Secundario, out lblConsumoDiario, out _), 2, 0);
-        tblTarjetas.Controls.Add(CrearTarjetaResumen("Stock Disponible", "120 kg", Tema.Exito, out lblStockTotal, out _), 4, 0);
-        tblTarjetas.Controls.Add(CrearTarjetaResumen("Días de Autonomía", "9.6 días", Tema.Alerta, out lblDiasAutonomia, out pnlFranjaDias), 6, 0);
+        tblTarjetas.Controls.Add(CrearTarjetaResumen("Perros Alojados", "...", Tema.Primario, out lblTotalPerros, out _), 0, 0);
+        tblTarjetas.Controls.Add(CrearTarjetaResumen("Consumo Diario", "...", Tema.Secundario, out lblConsumoDiario, out _), 2, 0);
+        tblTarjetas.Controls.Add(CrearTarjetaResumen("Stock Disponible", "...", Tema.Exito, out lblStockTotal, out _), 4, 0);
+        tblTarjetas.Controls.Add(CrearTarjetaResumen("Días de Autonomía", "...", Tema.Exito, out lblDiasAutonomia, out pnlFranjaDias), 6, 0);
         tblRaiz.Controls.Add(tblTarjetas, 0, 1);
 
         // ───── Fila 2: panel de alerta ─────
@@ -103,7 +126,8 @@ public class FrmDashboard : Form
         {
             Dock = DockStyle.Fill,
             Margin = new Padding(0, 0, 0, 16),
-            BackColor = Tema.Alerta
+            BackColor = Tema.Alerta,
+            Visible = false
         };
         lblMensajeAlerta = new Label
         {
@@ -133,6 +157,9 @@ public class FrmDashboard : Form
             Margin = Padding.Empty
         };
         Tema.EstilizarGrid(dgvUltimosCalculos);
+        dgvUltimosCalculos.ColumnHeadersHeight = 56;
+        dgvUltimosCalculos.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
+        dgvUltimosCalculos.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
 
         dgvUltimosCalculos.Columns.Add("colFecha", "Fecha");
         dgvUltimosCalculos.Columns.Add("colAlimento", "Alimento");
@@ -181,40 +208,41 @@ public class FrmDashboard : Form
 
     // ═════════════════════════ MÉTODOS PARA EL EQUIPO ═════════════════════════
 
-    /// <summary>Carga los datos reales del dashboard desde MySQL.</summary>
-    /// <summary>Carga los datos reales del dashboard desde MySQL en un solo viaje asíncrono.</summary>
-    public async Task CargarDatosAsync()
+    /// <summary>Carga los datos reales del dashboard desde MySQL en segundo plano sin congelar la interfaz.</summary>
+    public async void CargarDatos()
     {
-        var datos = await DashboardService.ObtenerDashboardAsync();
-        if (!string.IsNullOrEmpty(datos.Error))
+        int version = ++_cargaVersion;
+
+        var resultado = await Task.Run(() =>
         {
-            MessageBox.Show(this, datos.Error, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            DashboardService.ObtenerTodo(out var res, out var lista, out string err);
+            return (res, lista, err);
+        });
+
+        if (IsDisposed || Disposing || version != _cargaVersion)
+            return;
+
+        if (resultado.err != "")
+        {
+            MessageBox.Show(resultado.err);
             return;
         }
 
-        var r = datos.Resumen;
+        // Sin consumo registrado no se puede estimar la autonomía:
+        // se evita la alerta falsa y se muestra "—" en la tarjeta.
+        var r = resultado.res;
         bool sinConsumo = r.ConsumoDiarioKg <= 0;
         decimal dias = sinConsumo ? 999m : r.StockKg / r.ConsumoDiarioKg;
-
         MostrarResumen(r.TotalPerros, r.ConsumoDiarioKg, r.StockKg, dias);
         if (sinConsumo) lblDiasAutonomia.Text = "—";
 
         dgvUltimosCalculos.SuspendLayout();
         dgvUltimosCalculos.Rows.Clear();
-        foreach (var c in datos.UltimosCalculos)
-        {
-            dgvUltimosCalculos.Rows.Add(
-                c.Fecha.ToString("dd/MM/yyyy"),
-                c.Alimento,
-                c.Pequenos,
-                c.Medianos,
-                c.Grandes,
-                c.StockKg.ToString("0.00"),
-                c.ConsumoKg.ToString("0.00"),
-                c.DiasAutonomia.ToString("0.0"),
-                c.StockBajo ? "Stock bajo" : "Normal"
-            );
-        }
+        foreach (var c in resultado.lista)
+            dgvUltimosCalculos.Rows.Add(c.Fecha.ToString("dd/MM/yyyy"), c.Alimento,
+                c.Pequenos, c.Medianos, c.Grandes,
+                c.StockKg.ToString("0.00"), c.ConsumoKg.ToString("0.00"),
+                c.DiasAutonomia.ToString("0.0"), c.StockBajo ? "Stock bajo" : "Normal");
         dgvUltimosCalculos.ResumeLayout();
     }
 
@@ -235,6 +263,15 @@ public class FrmDashboard : Form
     }
 
     // ═════════════════════════ EVENTOS ═════════════════════════
+
+    private void lblAsistencia_Click(object? sender, EventArgs e)
+    {
+        using var ventana = new FrmContacto(
+            "Asistencia y ayuda",
+            "PARA ASISTENCIA Y AYUDA COMUNICARSE CON EL ING. SCULL AL NÚMERO:",
+            "+50 3444443434");
+        ventana.ShowDialog(FindForm());
+    }
 
     /// <summary>Pinta la columna Estado: rojo si es "Stock bajo", verde si es "Normal".</summary>
     private void dgvUltimosCalculos_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)

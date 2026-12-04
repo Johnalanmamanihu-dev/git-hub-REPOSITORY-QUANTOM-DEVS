@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using RefugioGamaliel.Logica;
 using RefugioGamaliel.Utilidades;
@@ -12,9 +13,6 @@ namespace RefugioGamaliel.Formularios;
 /// </summary>
 public class FrmDonaciones : Form
 {
-    // Colores semánticos específicos de esta vista
-    private readonly Color colorExito = Color.FromArgb(39, 174, 96); // #27AE60 Verde Esmeralda
-
     // ───────────── Controles públicos (para conectar MySQL) ─────────────
     public TextBox txtDonante = null!;
     public CheckBox chkAnonimo = null!;
@@ -27,18 +25,19 @@ public class FrmDonaciones : Form
     public Button btnLimpiar = null!;
 
     public DataGridView dgvDonaciones = null!;
+    private int _cargaVersion;
 
     public FrmDonaciones()
     {
         InicializarComponentes();
         btnRegistrarDonacion.Click += BtnRegistrarDonacion_Click;
-        CargarAlimentos();
-        CargarHistorial();
     }
 
     private void InicializarComponentes()
     {
         SuspendLayout();
+        ClientSize = new Size(900, 650);
+        MinimumSize = new Size(860, 580);
 
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -69,7 +68,7 @@ public class FrmDonaciones : Form
 
         var pnlFranja = new Panel
         {
-            BackColor = colorExito,
+            BackColor = Tema.Exito,
             Dock = DockStyle.Top,
             Height = 5
         };
@@ -181,29 +180,21 @@ public class FrmDonaciones : Form
         btnRegistrarDonacion = new Button
         {
             Text = "Registrar Donación",
-            BackColor = colorExito,
-            ForeColor = Color.White,
             Location = new Point(575, 146),
             Size = new Size(165, 40),
-            FlatStyle = FlatStyle.Flat,
-            Font = Tema.Fuente(10f, FontStyle.Bold),
-            Cursor = Cursors.Hand
+            Font = Tema.Fuente(10f, FontStyle.Bold)
         };
-        btnRegistrarDonacion.FlatAppearance.BorderSize = 0;
+        Tema.EstilizarBoton(btnRegistrarDonacion, Tema.Exito);
 
         btnLimpiar = new Button
         {
             Text = "Limpiar",
-            BackColor = Color.FromArgb(224, 230, 237),
-            ForeColor = Tema.TextoPrincipal,
             Location = new Point(750, 146),
             Size = new Size(70, 40),
-            FlatStyle = FlatStyle.Flat,
-            Font = Tema.Fuente(9.5f, FontStyle.Bold),
-            Cursor = Cursors.Hand
+            Font = Tema.Fuente(9.5f, FontStyle.Bold)
         };
-        btnLimpiar.FlatAppearance.BorderSize = 0;
-        btnLimpiar.Click += (s, e) => LimpiarFormulario();
+        Tema.EstilizarBoton(btnLimpiar, Tema.Neutro, Tema.TextoPrincipal);
+        btnLimpiar.Click += BtnLimpiar_Click;
 
         pnlFormulario.Controls.AddRange(new Control[]
         {
@@ -233,6 +224,7 @@ public class FrmDonaciones : Form
         var pnlTabla = new Panel
         {
             BackColor = Color.White,
+            Padding = new Padding(10),
             Location = new Point(25, 348),
             Size = new Size(850, 260),
             Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
@@ -248,15 +240,21 @@ public class FrmDonaciones : Form
             ReadOnly = true,
             RowHeadersVisible = false,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            MultiSelect = false,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
             EnableHeadersVisualStyles = false,
             RowTemplate = { Height = 34 }
         };
 
+        Tema.HabilitarDobleBuffer(dgvDonaciones);
         dgvDonaciones.ColumnHeadersDefaultCellStyle.BackColor = Tema.Primario;
         dgvDonaciones.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
         dgvDonaciones.ColumnHeadersDefaultCellStyle.Font = Tema.Fuente(10f, FontStyle.Bold);
-        dgvDonaciones.ColumnHeadersHeight = 40;
+        dgvDonaciones.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+        dgvDonaciones.ColumnHeadersHeight = 52;
+        dgvDonaciones.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
+        dgvDonaciones.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        dgvDonaciones.ScrollBars = ScrollBars.Both;
 
         dgvDonaciones.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
         dgvDonaciones.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 234, 248);
@@ -271,10 +269,24 @@ public class FrmDonaciones : Form
         dgvDonaciones.Columns.Add("fecha_donacion", "Fecha");
         dgvDonaciones.Columns.Add("validado_por", "Validado por");
 
-        dgvDonaciones.Columns["id_donacion"].FillWeight = 10;
-        dgvDonaciones.Columns["cantidad_kg"].FillWeight = 16;
+        
 
-        pnlTabla.Controls.Add(dgvDonaciones);
+        // Distribución proporcional: conserva legibles los encabezados y datos.
+        dgvDonaciones.Columns["id_donacion"].FillWeight = 8;
+        dgvDonaciones.Columns["id_donacion"].MinimumWidth = 45;
+        dgvDonaciones.Columns["donante"].FillWeight = 18;
+        dgvDonaciones.Columns["donante"].MinimumWidth = 85;
+        dgvDonaciones.Columns["tipo_donante"].FillWeight = 15;
+        dgvDonaciones.Columns["tipo_donante"].MinimumWidth = 85;
+        dgvDonaciones.Columns["alimento"].FillWeight = 17;
+        dgvDonaciones.Columns["alimento"].MinimumWidth = 85;
+        dgvDonaciones.Columns["cantidad_kg"].FillWeight = 15;
+        dgvDonaciones.Columns["cantidad_kg"].MinimumWidth = 85;
+        dgvDonaciones.Columns["fecha_donacion"].FillWeight = 13;
+        dgvDonaciones.Columns["fecha_donacion"].MinimumWidth = 85;
+        dgvDonaciones.Columns["validado_por"].FillWeight = 19;
+        dgvDonaciones.Columns["validado_por"].MinimumWidth = 85;
+pnlTabla.Controls.Add(dgvDonaciones);
 
         Controls.Add(pnlFormulario);
         Controls.Add(pnlTabla);
@@ -300,6 +312,32 @@ public class FrmDonaciones : Form
         }
     }
 
+    private void BtnLimpiar_Click(object? sender, EventArgs e)
+    {
+        if (dgvDonaciones.SelectedRows.Count == 0)
+        {
+            MessageBox.Show("Seleccione una fila completa de la tabla para eliminarla.", "Sin selección", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var fila = dgvDonaciones.SelectedRows[0];
+        int id = Convert.ToInt32(fila.Cells["id_donacion"].Value);
+        var confirmacion = MessageBox.Show(
+            "¿Está seguro de eliminar la fila seleccionada? Esta acción no se puede deshacer.",
+            "Confirmar eliminación", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (confirmacion != DialogResult.Yes) return;
+
+        if (!DonacionService.Eliminar(id, out string error))
+        {
+            MessageBox.Show(error, "No se pudo eliminar", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        LimpiarFormulario();
+        CargarDatos();
+        MessageBox.Show("La fila seleccionada fue eliminada correctamente.", "Eliminación completada", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
     public void LimpiarFormulario()
     {
         chkAnonimo.Checked = false;
@@ -313,26 +351,36 @@ public class FrmDonaciones : Form
         txtDonante.Focus();
     }
 
-    private void CargarAlimentos()
+    /// <summary>Carga alimentos e historial en segundo plano con una sola conexión.</summary>
+    public async void CargarDatos()
     {
-        var lista = InventarioService.Listar(out string error);
-        if (error != "") { MessageBox.Show(error); return; }
+        int version = ++_cargaVersion;
+        int? idActual = (cmbAlimento.SelectedItem as Alimento)?.IdAlimento;
 
-        cmbAlimento.DataSource = lista;
+        var resultado = await Task.Run(() =>
+        {
+            DonacionService.ObtenerDatosPantalla(out var alimentos, out var historial, out string error);
+            return (alimentos, historial, error);
+        });
+
+        if (IsDisposed || Disposing || version != _cargaVersion)
+            return;
+
+        if (resultado.error != "") { MessageBox.Show(resultado.error); return; }
+
         cmbAlimento.DisplayMember = "Nombre";
         cmbAlimento.ValueMember = "IdAlimento";
-    }
+        cmbAlimento.DataSource = resultado.alimentos;
+        if (idActual is int id && resultado.alimentos.Exists(a => a.IdAlimento == id))
+            cmbAlimento.SelectedValue = id;
 
-    private void CargarHistorial()
-    {
-        var lista = DonacionService.Listar(out string error);
-        if (error != "") { MessageBox.Show(error); return; }
-
+        dgvDonaciones.SuspendLayout();
         dgvDonaciones.Rows.Clear();
-        foreach (var d in lista)
+        foreach (var d in resultado.historial)
             dgvDonaciones.Rows.Add(d.IdDonacion, d.Donante, d.TipoDonante, d.Alimento,
                                    d.CantidadKg.ToString("0.00") + " kg",
                                    d.Fecha.ToString("dd/MM/yyyy"), d.ValidadoPor);
+        dgvDonaciones.ResumeLayout();
     }
 
     // Acepta "25.5" y "25,5"
@@ -368,6 +416,6 @@ public class FrmDonaciones : Form
 
         MessageBox.Show("Donación registrada. El inventario fue actualizado.");
         LimpiarFormulario();
-        CargarHistorial();
+        CargarDatos();
     }
 }

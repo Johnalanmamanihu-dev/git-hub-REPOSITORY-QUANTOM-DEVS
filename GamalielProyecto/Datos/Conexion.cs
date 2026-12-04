@@ -11,7 +11,13 @@ public static class Conexion
         UserID = "avnadmin",
         Password = "AVNS_UdZRYXNWLAVVp1FM5ie",
         Database = "albergue_db",
-        SslMode = MySqlSslMode.Required
+        SslMode = MySqlSslMode.Required,
+        Pooling = true,
+        MinimumPoolSize = 1,
+        MaximumPoolSize = 15,
+        ConnectionIdleTimeout = 180,
+        Keepalive = 30,
+        ConnectionTimeout = 10
     }.ConnectionString;
 
     public static MySqlConnection ObtenerConexion() => new MySqlConnection(cadena);

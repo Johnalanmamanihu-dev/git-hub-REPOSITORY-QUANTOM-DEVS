@@ -1,20 +1,14 @@
-using System;
+﻿using System;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using RefugioGamaliel.Logica;
+using RefugioGamaliel.Utilidades;
 
 namespace RefugioGamaliel.Formularios
 {
     public class FrmPerros : Form
     {
-        // Paleta de colores oficial - Refugio Gamaliel
-        private readonly Color colorPrimario = Color.FromArgb(30, 58, 95);     // #1E3A5F
-        private readonly Color colorSecundario = Color.FromArgb(230, 126, 34); // #E67E22
-        private readonly Color colorFondo = Color.FromArgb(244, 246, 249);     // #F4F6F9
-        private readonly Color colorTexto = Color.FromArgb(44, 62, 80);        // #2C3E50
-        private readonly Color colorAdvertencia = Color.FromArgb(241, 196, 15);// #F1C40F
-        private readonly Color colorPeligro = Color.FromArgb(231, 76, 60);     // #E74C3C
-
         // Controles públicos
         public TextBox txtNombrePerro = null!;
         public ComboBox cmbTamano = null!;
@@ -27,37 +21,40 @@ namespace RefugioGamaliel.Formularios
         public Button btnLimpiar = null!;
 
         public DataGridView dgvPerros = null!;
+        private int _cargaVersion;
 
         public FrmPerros()
         {
             ConfigurarFormulario();
             InicializarComponentes();
             ConectarEventos();
-            CargarPerros();
         }
 
         private void ConfigurarFormulario()
         {
             this.Text = "Registro de Perros - Refugio Gamaliel";
-            this.BackColor = colorFondo;
-            this.FormBorderStyle = FormBorderStyle.None;
+            this.BackColor = Tema.Fondo;
+            this.FormBorderStyle = FormBorderStyle.None; // Listo para incrustar en FrmPrincipal
             this.Size = new Size(920, 650);
-            this.Font = new Font("Segoe UI", 10F, FontStyle.Regular);
+            this.Font = Tema.Fuente(10F);
         }
 
         private void InicializarComponentes()
         {
+            // Título superior de la vista
             Label lblTituloVista = new Label
             {
                 Text = "Gestión de Población Canina",
-                Font = new Font("Segoe UI", 16F, FontStyle.Bold),
-                ForeColor = colorPrimario,
+                Font = Tema.Fuente(16F, FontStyle.Bold),
+                ForeColor = Tema.Primario,
                 Location = new Point(25, 20),
                 AutoSize = true
             };
             this.Controls.Add(lblTituloVista);
 
-            // PANEL IZQUIERDO
+            // ==========================================
+            // PANEL IZQUIERDO: FORMULARIO DE REGISTRO
+            // ==========================================
             Panel pnlFormulario = new Panel
             {
                 BackColor = Color.White,
@@ -66,9 +63,10 @@ namespace RefugioGamaliel.Formularios
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left
             };
 
+            // Franja superior decorativa en la tarjeta
             Panel pnlFranja = new Panel
             {
-                BackColor = colorPrimario,
+                BackColor = Tema.Primario,
                 Dock = DockStyle.Top,
                 Height = 5
             };
@@ -77,17 +75,18 @@ namespace RefugioGamaliel.Formularios
             Label lblSubtitulo = new Label
             {
                 Text = "Datos del Can",
-                Font = new Font("Segoe UI", 12F, FontStyle.Bold),
-                ForeColor = colorTexto,
+                Font = Tema.Fuente(12F, FontStyle.Bold),
+                ForeColor = Tema.TextoPrincipal,
                 Location = new Point(20, 20),
                 AutoSize = true
             };
             pnlFormulario.Controls.Add(lblSubtitulo);
 
+            // Campo: Nombre
             Label lblNombre = new Label
             {
                 Text = "Nombre del Perro:",
-                ForeColor = colorTexto,
+                ForeColor = Tema.TextoPrincipal,
                 Location = new Point(20, 60),
                 AutoSize = true
             };
@@ -95,55 +94,59 @@ namespace RefugioGamaliel.Formularios
             {
                 Location = new Point(20, 85),
                 Size = new Size(275, 28),
-                Font = new Font("Segoe UI", 10F)
+                Font = Tema.Fuente(10F)
             };
 
+            // Campo: Tamaño (según CHECK de BD: Pequeño, Mediano, Grande)
             Label lblTamano = new Label
             {
                 Text = "Tamaño:",
-                ForeColor = colorTexto,
-                Location = new Point(20, 196),
+                ForeColor = Tema.TextoPrincipal,
+                Location = new Point(20, 128),
                 AutoSize = true
             };
             cmbTamano = new ComboBox
             {
-                Location = new Point(20, 221),
+                Location = new Point(20, 153),
                 Size = new Size(275, 28),
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = new Font("Segoe UI", 10F)
+                Font = Tema.Fuente(10F)
             };
             cmbTamano.Items.AddRange(new object[] { "Pequeño", "Mediano", "Grande" });
             cmbTamano.SelectedIndex = 0;
             cmbTamano.SelectedIndexChanged += CmbTamano_SelectedIndexChanged;
 
+            // Etiqueta informativa de ración estándar
             lblRacionEstimada = new Label
             {
                 Text = "Ración diaria asignada: 150 g (0.15 kg)",
-                ForeColor = colorSecundario,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                Location = new Point(20, 256),
+                ForeColor = Tema.Secundario,
+                Font = Tema.Fuente(9F, FontStyle.Bold),
+                Location = new Point(20, 188),
                 AutoSize = true
             };
 
+            // Campo: Fecha de Ingreso
             Label lblFecha = new Label
             {
                 Text = "Fecha de Ingreso:",
-                ForeColor = colorTexto,
-                Location = new Point(20, 286),
+                ForeColor = Tema.TextoPrincipal,
+                Location = new Point(20, 222),
                 AutoSize = true
             };
             dtpFechaIngreso = new DateTimePicker
             {
-                Location = new Point(20, 311),
+                Location = new Point(20, 247),
                 Size = new Size(275, 28),
                 Format = DateTimePickerFormat.Short,
-                Font = new Font("Segoe UI", 10F)
+                Font = Tema.Fuente(10F)
             };
 
-            btnGuardar = CrearBoton("Guardar Registro", colorSecundario, Color.White, new Point(20, 360), new Size(275, 40));
-            btnEditar = CrearBoton("Modificar Seleccionado", colorAdvertencia, colorTexto, new Point(20, 408), new Size(275, 38));
-            btnEliminar = CrearBoton("Dar de Baja / Eliminar", colorPeligro, Color.White, new Point(20, 454), new Size(275, 38));
-            btnLimpiar = CrearBoton("Limpiar Campos", Color.FromArgb(224, 230, 237), colorTexto, new Point(20, 500), new Size(275, 30));
+            // Botones de acción CRUD (paleta sincronizada con azul principal)
+            btnGuardar = CrearBoton("Guardar Registro", Tema.Secundario, Color.White, new Point(20, 310), new Size(275, 40));
+            btnEditar = CrearBoton("Modificar Seleccionado", Tema.AzulAcero, Color.White, new Point(20, 360), new Size(275, 38));
+            btnEliminar = CrearBoton("Dar de Baja / Eliminar", Tema.Alerta, Color.White, new Point(20, 408), new Size(275, 38));
+            btnLimpiar = CrearBoton("Limpiar Campos", Tema.Neutro, Tema.TextoPrincipal, new Point(20, 456), new Size(275, 35));
 
             btnLimpiar.Click += (s, e) => LimpiarFormulario();
 
@@ -154,10 +157,13 @@ namespace RefugioGamaliel.Formularios
                 btnGuardar, btnEditar, btnEliminar, btnLimpiar
             });
 
-            // PANEL DERECHO
+            // ==========================================
+            // PANEL DERECHO: TABLA DE PERROS REGISTRADOS
+            // ==========================================
             Panel pnlTabla = new Panel
             {
                 BackColor = Color.White,
+                Padding = new Padding(10),
                 Location = new Point(365, 65),
                 Size = new Size(530, 540),
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
@@ -173,29 +179,49 @@ namespace RefugioGamaliel.Formularios
                 ReadOnly = true,
                 RowHeadersVisible = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                 EnableHeadersVisualStyles = false,
                 RowTemplate = { Height = 34 }
             };
 
-            dgvPerros.ColumnHeadersDefaultCellStyle.BackColor = colorPrimario;
+            // Estilo de cabecera azul petróleo
+            Tema.HabilitarDobleBuffer(dgvPerros);
+            dgvPerros.ColumnHeadersDefaultCellStyle.BackColor = Tema.Primario;
             dgvPerros.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            dgvPerros.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            dgvPerros.ColumnHeadersHeight = 40;
+            dgvPerros.ColumnHeadersDefaultCellStyle.Font = Tema.Fuente(10F, FontStyle.Bold);
+            dgvPerros.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            dgvPerros.ColumnHeadersHeight = 52;
+            dgvPerros.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            dgvPerros.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
+            dgvPerros.ScrollBars = ScrollBars.Both;
 
+            // Estilo de filas alternas
             dgvPerros.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
             dgvPerros.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 234, 248);
-            dgvPerros.DefaultCellStyle.SelectionForeColor = colorTexto;
+            dgvPerros.DefaultCellStyle.SelectionForeColor = Tema.TextoPrincipal;
 
-            dgvPerros.Columns.Add("id_perro", "Numero Identificador");
+            // Columnas alineadas a la tabla Perro de MySQL
+            dgvPerros.Columns.Add("id_perro", "ID");
             dgvPerros.Columns.Add("nombre", "Nombre");
             dgvPerros.Columns.Add("tamano", "Tamaño");
             dgvPerros.Columns.Add("racion", "Ración (g)");
             dgvPerros.Columns.Add("fecha_ingreso", "Fecha Ingreso");
 
             dgvPerros.Columns["id_perro"].FillWeight = 10;
+            dgvPerros.Columns["id_perro"].MinimumWidth = 45;
+            dgvPerros.Columns["nombre"].FillWeight = 26;
+            dgvPerros.Columns["nombre"].MinimumWidth = 90;
+            dgvPerros.Columns["tamano"].FillWeight = 18;
+            dgvPerros.Columns["tamano"].MinimumWidth = 85;
+            dgvPerros.Columns["racion"].FillWeight = 18;
+            dgvPerros.Columns["racion"].MinimumWidth = 85;
+            dgvPerros.Columns["fecha_ingreso"].FillWeight = 28;
+            dgvPerros.Columns["fecha_ingreso"].MinimumWidth = 95;
 
+            // Evento visual al hacer clic en una fila para pasar datos a los TextBox
             dgvPerros.CellClick += DgvPerros_CellClick;
+
             pnlTabla.Controls.Add(dgvPerros);
 
             this.Controls.Add(pnlFormulario);
@@ -207,15 +233,11 @@ namespace RefugioGamaliel.Formularios
             Button btn = new Button
             {
                 Text = texto,
-                BackColor = fondo,
-                ForeColor = textoColor,
                 Location = ubicacion,
                 Size = tamano,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                Cursor = Cursors.Hand
+                Font = Tema.Fuente(10F, FontStyle.Bold)
             };
-            btn.FlatAppearance.BorderSize = 0;
+            Tema.EstilizarBoton(btn, fondo, textoColor);
             return btn;
         }
 
@@ -235,19 +257,17 @@ namespace RefugioGamaliel.Formularios
             }
         }
 
-
         private void DgvPerros_CellClick(object? sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0) return;
-
-            DataGridViewRow fila = dgvPerros.Rows[e.RowIndex];
-            txtNombrePerro.Text = fila.Cells["nombre"].Value?.ToString() ?? string.Empty;
-
-            cmbTamano.SelectedItem = fila.Cells["tamano"].Value?.ToString();
-
-            if (DateTime.TryParse(fila.Cells["fecha_ingreso"].Value?.ToString(), out DateTime fecha))
+            if (e.RowIndex >= 0)
             {
-                dtpFechaIngreso.Value = fecha;
+                DataGridViewRow fila = dgvPerros.Rows[e.RowIndex];
+                txtNombrePerro.Text = fila.Cells["nombre"].Value?.ToString();
+                cmbTamano.SelectedItem = fila.Cells["tamano"].Value?.ToString();
+                if (DateTime.TryParse(fila.Cells["fecha_ingreso"].Value?.ToString(), out DateTime fecha))
+                {
+                    dtpFechaIngreso.Value = fecha;
+                }
             }
         }
 
@@ -274,22 +294,33 @@ namespace RefugioGamaliel.Formularios
             _ => ""
         };
 
-        public void CargarPerros()
+        public async void CargarPerros()
         {
-            var lista = PerroService.Listar(out string error);
-            if (error != "")
+            int version = ++_cargaVersion;
+
+            var resultado = await Task.Run(() =>
             {
-                MessageBox.Show(error, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                var lista = PerroService.Listar(out string error);
+                return (lista, error);
+            });
+
+            if (IsDisposed || Disposing || version != _cargaVersion)
+                return;
+
+            if (resultado.error != "")
+            {
+                MessageBox.Show(resultado.error, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
+            dgvPerros.SuspendLayout();
             dgvPerros.Rows.Clear();
-            foreach (var p in lista)
+            foreach (var p in resultado.lista)
             {
-                // Muestra "Pendiente BD" mientras tus compañeros agregan la columna en MySQL
                 dgvPerros.Rows.Add(p.IdPerro, p.Nombre, p.Tamano, RacionTexto(p.Tamano),
                                    p.FechaIngreso.ToString("dd/MM/yyyy"));
             }
+            dgvPerros.ResumeLayout();
         }
 
         private int? IdSeleccionado()

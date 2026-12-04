@@ -10,18 +10,123 @@ namespace RefugioGamaliel.Utilidades;
 /// </summary>
 public static class Tema
 {
-    // ───────────── Paleta oficial ─────────────
-    public static readonly Color Primario = Color.FromArgb(30, 58, 95);    // #1E3A5F  menú lateral y encabezados de tabla
-    public static readonly Color Secundario = Color.FromArgb(230, 126, 34);  // #E67E22  botones principales
-    public static readonly Color Fondo = Color.FromArgb(244, 246, 249); // #F4F6F9  fondo general
-    public static readonly Color Tarjeta = Color.White;                   // tarjetas / paneles
-    public static readonly Color TextoPrincipal = Color.FromArgb(44, 62, 80);   // #2C3E50
-    public static readonly Color Exito = Color.FromArgb(39, 174, 96);   // #27AE60
-    public static readonly Color Alerta = Color.FromArgb(231, 76, 60);   // #E74C3C
+    // ───────────── Modo de color ─────────────
+    public static bool Oscuro { get; private set; }
 
-    // Neutro auxiliar solo para bordes finos y filas alternas (no es color de marca)
-    public static readonly Color Borde = Color.FromArgb(222, 226, 232);
-    public static readonly Color FilaAlterna = Color.FromArgb(249, 250, 252);
+    public static void CambiarModo() => Oscuro = !Oscuro;
+
+    // ───────────── Paleta oficial (en armonía con Azul Primario) ─────────────
+    public static Color Primario => Oscuro ? Color.FromArgb(15, 23, 38) : Color.FromArgb(30, 58, 95);       // #1E3A5F
+    public static Color Secundario => Oscuro ? Color.FromArgb(52, 152, 219) : Color.FromArgb(41, 128, 185); // #2980B9 azul acción principal
+    public static Color AzulAcero => Oscuro ? Color.FromArgb(56, 103, 148) : Color.FromArgb(44, 95, 138);   // #2C5F8A azul edición / secundario
+    public static Color Fondo => Oscuro ? Color.FromArgb(24, 28, 36) : Color.FromArgb(244, 246, 249);
+    public static Color Tarjeta => Oscuro ? Color.FromArgb(36, 42, 54) : Color.White;
+    public static Color TextoPrincipal => Oscuro ? Color.FromArgb(226, 232, 240) : Color.FromArgb(44, 62, 80);
+    public static Color Exito => Color.FromArgb(22, 160, 133);   // #16A085 verde azulado (teal)
+    public static Color Alerta => Color.FromArgb(214, 69, 65);   // #D64541 coral sobrio
+
+    public static Color Borde => Oscuro ? Color.FromArgb(62, 70, 86) : Color.FromArgb(222, 226, 232);
+    public static Color FilaAlterna => Oscuro ? Color.FromArgb(42, 49, 62) : Color.FromArgb(249, 250, 252);
+    public static Color Neutro => Oscuro ? Color.FromArgb(58, 66, 82) : Color.FromArgb(224, 230, 237);
+
+    // ───────────── Conversión claro <-> oscuro ─────────────
+    private static readonly (Color Claro, Color Oscuro, bool SoloFondo)[] Pares =
+    {
+        (Color.FromArgb(244, 246, 249), Color.FromArgb(24, 28, 36), true),
+        (Color.FromArgb(255, 255, 255), Color.FromArgb(36, 42, 54), true),
+        (Color.FromArgb(30, 58, 95), Color.FromArgb(15, 23, 38), true),
+        (Color.FromArgb(41, 128, 185), Color.FromArgb(52, 152, 219), true),
+        (Color.FromArgb(44, 95, 138), Color.FromArgb(56, 103, 148), true),
+        (Color.FromArgb(44, 62, 80), Color.FromArgb(226, 232, 240), false),
+        (Color.FromArgb(222, 226, 232), Color.FromArgb(62, 70, 86), true),
+        (Color.FromArgb(249, 250, 252), Color.FromArgb(42, 49, 62), true),
+        (Color.FromArgb(248, 250, 252), Color.FromArgb(42, 49, 62), true),
+        (Color.FromArgb(224, 230, 237), Color.FromArgb(58, 66, 82), true),
+        (Color.FromArgb(214, 234, 248), Color.FromArgb(60, 84, 120), true),
+        (Color.FromArgb(127, 140, 141), Color.FromArgb(160, 170, 180), false)
+    };
+
+    private static Color Convertir(Color color, bool esFondo)
+    {
+        int valor = color.ToArgb();
+        foreach (var par in Pares)
+        {
+            if (par.SoloFondo && !esFondo)
+                continue;
+            if (valor == par.Claro.ToArgb() || valor == par.Oscuro.ToArgb())
+                return Oscuro ? par.Oscuro : par.Claro;
+        }
+        return color;
+    }
+
+    /// <summary>Recorre el control y todos sus hijos adaptando los colores al modo actual.</summary>
+    public static void AplicarModo(Control control)
+    {
+        if (control.BackColor != Color.Transparent)
+        {
+            var fondo = Convertir(control.BackColor, true);
+            if (fondo.ToArgb() != control.BackColor.ToArgb())
+            {
+                control.BackColor = fondo;
+                if (control is Button btn && btn.FlatStyle == FlatStyle.Flat)
+                {
+                    btn.FlatAppearance.MouseOverBackColor = ControlPaint.Dark(fondo, 0.08f);
+                    btn.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(fondo, 0.16f);
+                }
+            }
+        }
+
+        if (control is Label lbl)
+        {
+            int fg = lbl.ForeColor.ToArgb();
+            if (fg == Color.FromArgb(30, 58, 95).ToArgb() || fg == Color.FromArgb(120, 175, 230).ToArgb())
+                lbl.ForeColor = Oscuro ? Color.FromArgb(120, 175, 230) : Color.FromArgb(30, 58, 95);
+            else if (fg == Color.FromArgb(41, 128, 185).ToArgb() || fg == Color.FromArgb(52, 152, 219).ToArgb())
+                lbl.ForeColor = Secundario;
+        }
+
+        var texto = Convertir(control.ForeColor, false);
+        if (Oscuro && control is not Button && texto.ToArgb() == Color.Black.ToArgb())
+            texto = TextoPrincipal;
+        if (texto.ToArgb() != control.ForeColor.ToArgb())
+            control.ForeColor = texto;
+
+        if (control is DataGridView grid)
+            AplicarModoGrid(grid);
+
+        foreach (Control hijo in control.Controls)
+            AplicarModo(hijo);
+    }
+
+    private static void AplicarModoGrid(DataGridView grid)
+    {
+        grid.BackgroundColor = Convertir(grid.BackgroundColor, true);
+        grid.GridColor = Convertir(grid.GridColor, true);
+
+        foreach (var estilo in new[]
+        {
+            grid.DefaultCellStyle,
+            grid.AlternatingRowsDefaultCellStyle,
+            grid.ColumnHeadersDefaultCellStyle
+        })
+        {
+            estilo.BackColor = Convertir(estilo.BackColor, true);
+            estilo.SelectionBackColor = Convertir(estilo.SelectionBackColor, true);
+            estilo.ForeColor = Convertir(estilo.ForeColor, false);
+            estilo.SelectionForeColor = Convertir(estilo.SelectionForeColor, false);
+        }
+
+        if (Oscuro)
+        {
+            var celdas = grid.DefaultCellStyle;
+            if (celdas.BackColor.IsEmpty)
+                celdas.BackColor = Tarjeta;
+            if (celdas.ForeColor.IsEmpty || celdas.ForeColor.ToArgb() == Color.Black.ToArgb())
+                celdas.ForeColor = TextoPrincipal;
+            if (celdas.SelectionForeColor.IsEmpty)
+                celdas.SelectionForeColor = TextoPrincipal;
+        }
+    }
 
     // ───────────── Tipografía (solo Segoe UI) ─────────────
     public const string NombreFuente = "Segoe UI";
@@ -75,40 +180,50 @@ public static class Tema
     }
 
     // ───────────── Botones ─────────────
-    private static Button CrearBoton(string texto, Color fondo, int ancho, int alto)
+    /// <summary>Aplica estilo plano uniforme con efecto hover y clic sincronizado con el tema.</summary>
+    public static void EstilizarBoton(Button btn, Color fondo, Color? texto = null)
+    {
+        btn.BackColor = fondo;
+        btn.ForeColor = texto ?? Color.White;
+        btn.FlatStyle = FlatStyle.Flat;
+        btn.Cursor = Cursors.Hand;
+        btn.UseVisualStyleBackColor = false;
+        btn.FlatAppearance.BorderSize = 0;
+        btn.FlatAppearance.MouseOverBackColor = ControlPaint.Dark(fondo, 0.08f);
+        btn.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(fondo, 0.16f);
+    }
+
+    private static Button CrearBoton(string texto, Color fondo, int ancho, int alto, Color? textoColor = null)
     {
         var btn = new Button
         {
             Text = texto,
             Size = new Size(ancho, alto),
-            BackColor = fondo,
-            ForeColor = Color.White,
-            Font = Fuente(10f, FontStyle.Bold),
-            FlatStyle = FlatStyle.Flat,
-            Cursor = Cursors.Hand,
-            UseVisualStyleBackColor = false
+            Font = Fuente(10f, FontStyle.Bold)
         };
-        btn.FlatAppearance.BorderSize = 0;
-        btn.FlatAppearance.MouseOverBackColor = ControlPaint.Dark(fondo, 0.05f);
-        btn.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(fondo, 0.15f);
+        EstilizarBoton(btn, fondo, textoColor);
         return btn;
     }
 
-    /// <summary>Botón principal (naranja).</summary>
+    /// <summary>Botón de acción principal (azul cobalto).</summary>
     public static Button BotonPrincipal(string texto, int ancho = 150, int alto = 38)
         => CrearBoton(texto, Secundario, ancho, alto);
 
-    /// <summary>Botón de confirmación / guardado (verde).</summary>
+    /// <summary>Botón de edición / actualización (azul acero).</summary>
+    public static Button BotonSecundario(string texto, int ancho = 150, int alto = 38)
+        => CrearBoton(texto, AzulAcero, ancho, alto);
+
+    /// <summary>Botón de confirmación / guardado (verde azulado).</summary>
     public static Button BotonExito(string texto, int ancho = 150, int alto = 38)
         => CrearBoton(texto, Exito, ancho, alto);
 
-    /// <summary>Botón de acción destructiva (rojo).</summary>
+    /// <summary>Botón de acción destructiva (coral).</summary>
     public static Button BotonPeligro(string texto, int ancho = 150, int alto = 38)
         => CrearBoton(texto, Alerta, ancho, alto);
 
-    /// <summary>Botón neutro (azul oscuro) para acciones secundarias: Cancelar, Limpiar, etc.</summary>
+    /// <summary>Botón neutro (gris azulado) para acciones secundarias: Cancelar, Limpiar, etc.</summary>
     public static Button BotonNeutro(string texto, int ancho = 150, int alto = 38)
-        => CrearBoton(texto, Primario, ancho, alto);
+        => CrearBoton(texto, Neutro, ancho, alto, TextoPrincipal);
 
     /// <summary>Botón del menú lateral.</summary>
     public static Button BotonMenu(string texto)
@@ -140,9 +255,13 @@ public static class Tema
         {
             b.BackColor = Primario;
             b.Font = Fuente(11f);
+            b.FlatAppearance.MouseOverBackColor = ControlPaint.Light(Primario, 0.15f);
+            b.FlatAppearance.MouseDownBackColor = ControlPaint.Light(Primario, 0.25f);
         }
         activo.BackColor = ControlPaint.Light(Primario, 0.2f);
         activo.Font = Fuente(11f, FontStyle.Bold);
+        activo.FlatAppearance.MouseOverBackColor = ControlPaint.Light(Primario, 0.25f);
+        activo.FlatAppearance.MouseDownBackColor = ControlPaint.Light(Primario, 0.3f);
     }
 
     // ───────────── Campos de entrada ─────────────
@@ -194,8 +313,17 @@ public static class Tema
     }
 
     // ───────────── DataGridView ─────────────
+    /// <summary>Activa DoubleBuffered en controles (como DataGridView) para evitar parpadeo y lentitud al renderizar.</summary>
+    public static void HabilitarDobleBuffer(Control control)
+    {
+        typeof(Control).GetProperty("DoubleBuffered",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            ?.SetValue(control, true, null);
+    }
+
     public static void EstilizarGrid(DataGridView grid)
     {
+        HabilitarDobleBuffer(grid);
         grid.BackgroundColor = Tarjeta;
         grid.BorderStyle = BorderStyle.None;
         grid.GridColor = Borde;
@@ -209,9 +337,13 @@ public static class Tema
         grid.MultiSelect = false;
         grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
+        grid.ScrollBars = ScrollBars.Both;
         grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        grid.ColumnHeadersHeight = 40;
-        grid.RowTemplate.Height = 36;
+        grid.ColumnHeadersHeight = 52;
+        grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
+        grid.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        grid.RowTemplate.Height = 40;
 
         grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
         {
@@ -225,11 +357,11 @@ public static class Tema
         };
         grid.DefaultCellStyle = new DataGridViewCellStyle
         {
-            BackColor = Color.White,
+            BackColor = Tarjeta,
             ForeColor = TextoPrincipal,
             Font = Fuente(10f),
             Padding = new Padding(8, 0, 0, 0),
-            SelectionBackColor = ControlPaint.Light(Secundario, 0.7f),
+            SelectionBackColor = Oscuro ? Color.FromArgb(60, 84, 120) : Color.FromArgb(214, 234, 248),
             SelectionForeColor = TextoPrincipal
         };
         grid.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
