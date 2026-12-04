@@ -10,8 +10,7 @@ namespace RefugioGamaliel.Formularios;
 
 /// <summary>
 /// Panel principal con el resumen del refugio. Se incrusta sin bordes en
-/// FrmPrincipal.pnlContenedor. Solo interfaz: los datos de ejemplo se
-/// reemplazan con MySQL llamando a MostrarResumen(...) y llenando el grid.
+/// FrmPrincipal.pnlContenedor.
 /// </summary>
 public class FrmDashboard : Form
 {
@@ -28,6 +27,8 @@ public class FrmDashboard : Form
     public Label lblTituloHistorial = null!;
     public DataGridView dgvUltimosCalculos = null!;
 
+    private Button btnRefrescar = null!;
+
     // Internos de la maquetación
     private TableLayoutPanel tblRaiz = null!;
     private Panel pnlFranjaDias = null!;
@@ -37,6 +38,11 @@ public class FrmDashboard : Form
     public FrmDashboard()
     {
         InicializarComponentes();
+        VisibleChanged += (s, e) =>
+        {
+            if (Visible && IsHandleCreated)
+                CargarDatos();
+        };
     }
 
     // ═════════════════════════ CONSTRUCCIÓN DE LA INTERFAZ ═════════════════════════
@@ -88,6 +94,21 @@ public class FrmDashboard : Form
         lblAsistencia.MouseLeave += (s, e) => lblAsistencia.Font = Tema.Fuente(8f, FontStyle.Bold);
         lblAsistencia.Click += lblAsistencia_Click;
 
+        btnRefrescar = new Button
+        {
+            Text = "↻ Actualizar",
+            Dock = DockStyle.Right,
+            Width = 125,
+            Margin = new Padding(0, 8, 16, 8),
+            BackColor = Tema.Primario,
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Cursor = Cursors.Hand,
+            Font = Tema.Fuente(9.5f, FontStyle.Bold)
+        };
+        btnRefrescar.FlatAppearance.BorderSize = 0;
+        btnRefrescar.Click += btnRefrescar_Click;
+
         var pnlCabecera = new Panel
         {
             Dock = DockStyle.Fill,
@@ -95,6 +116,7 @@ public class FrmDashboard : Form
             BackColor = Tema.Fondo
         };
         pnlCabecera.Controls.Add(lblTituloPagina);
+        pnlCabecera.Controls.Add(btnRefrescar);
         pnlCabecera.Controls.Add(lblAsistencia);
         tblRaiz.Controls.Add(pnlCabecera, 0, 0);
 
@@ -263,6 +285,11 @@ public class FrmDashboard : Form
     }
 
     // ═════════════════════════ EVENTOS ═════════════════════════
+
+    private void btnRefrescar_Click(object? sender, EventArgs e)
+    {
+        CargarDatos();
+    }
 
     private void lblAsistencia_Click(object? sender, EventArgs e)
     {
