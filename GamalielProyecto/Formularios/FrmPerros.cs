@@ -57,7 +57,7 @@ namespace RefugioGamaliel.Formularios
             // ==========================================
             Panel pnlFormulario = new Panel
             {
-                BackColor = Color.White,
+                BackColor = Tema.Tarjeta,
                 Location = new Point(25, 65),
                 Size = new Size(320, 540),
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left
@@ -142,7 +142,7 @@ namespace RefugioGamaliel.Formularios
                 Font = Tema.Fuente(10F)
             };
 
-            // Botones de acción CRUD (paleta sincronizada con azul principal)
+            // Botones de acción CRUD (paleta sincronizada con tema naranja)
             btnGuardar = CrearBoton("Guardar Registro", Tema.Secundario, Color.White, new Point(20, 310), new Size(275, 40));
             btnEditar = CrearBoton("Modificar Seleccionado", Tema.AzulAcero, Color.White, new Point(20, 360), new Size(275, 38));
             btnEliminar = CrearBoton("Dar de Baja / Eliminar", Tema.Alerta, Color.White, new Point(20, 408), new Size(275, 38));
@@ -162,7 +162,7 @@ namespace RefugioGamaliel.Formularios
             // ==========================================
             Panel pnlTabla = new Panel
             {
-                BackColor = Color.White,
+                BackColor = Tema.Tarjeta,
                 Padding = new Padding(10),
                 Location = new Point(365, 65),
                 Size = new Size(530, 540),
@@ -172,7 +172,7 @@ namespace RefugioGamaliel.Formularios
             dgvPerros = new DataGridView
             {
                 Dock = DockStyle.Fill,
-                BackgroundColor = Color.White,
+                BackgroundColor = Tema.Tarjeta,
                 BorderStyle = BorderStyle.None,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -185,10 +185,12 @@ namespace RefugioGamaliel.Formularios
                 RowTemplate = { Height = 34 }
             };
 
-            // Estilo de cabecera azul petróleo
+            // Estilo de cabecera terracota/naranja (evita azul en columna ID seleccionada)
             Tema.HabilitarDobleBuffer(dgvPerros);
             dgvPerros.ColumnHeadersDefaultCellStyle.BackColor = Tema.Primario;
             dgvPerros.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+            dgvPerros.ColumnHeadersDefaultCellStyle.SelectionBackColor = Tema.Primario;
+            dgvPerros.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
             dgvPerros.ColumnHeadersDefaultCellStyle.Font = Tema.Fuente(10F, FontStyle.Bold);
             dgvPerros.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dgvPerros.ColumnHeadersHeight = 52;
@@ -196,9 +198,9 @@ namespace RefugioGamaliel.Formularios
             dgvPerros.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
             dgvPerros.ScrollBars = ScrollBars.Both;
 
-            // Estilo de filas alternas
-            dgvPerros.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
-            dgvPerros.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 234, 248);
+            // Estilo de filas alternas y selección
+            dgvPerros.AlternatingRowsDefaultCellStyle.BackColor = Tema.FilaAlterna;
+            dgvPerros.DefaultCellStyle.SelectionBackColor = Tema.Oscuro ? Color.FromArgb(92, 45, 22) : Color.FromArgb(255, 237, 213);
             dgvPerros.DefaultCellStyle.SelectionForeColor = Tema.TextoPrincipal;
 
             // Columnas alineadas a la tabla Perro de MySQL

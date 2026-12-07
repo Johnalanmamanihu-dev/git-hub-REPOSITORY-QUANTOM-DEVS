@@ -15,35 +15,35 @@ public static class Tema
 
     public static void CambiarModo() => Oscuro = !Oscuro;
 
-    // ───────────── Paleta oficial (en armonía con Azul Primario) ─────────────
-    public static Color Primario => Oscuro ? Color.FromArgb(15, 23, 38) : Color.FromArgb(30, 58, 95);       // #1E3A5F
-    public static Color Secundario => Oscuro ? Color.FromArgb(52, 152, 219) : Color.FromArgb(41, 128, 185); // #2980B9 azul acción principal
-    public static Color AzulAcero => Oscuro ? Color.FromArgb(56, 103, 148) : Color.FromArgb(44, 95, 138);   // #2C5F8A azul edición / secundario
-    public static Color Fondo => Oscuro ? Color.FromArgb(24, 28, 36) : Color.FromArgb(244, 246, 249);
-    public static Color Tarjeta => Oscuro ? Color.FromArgb(36, 42, 54) : Color.White;
-    public static Color TextoPrincipal => Oscuro ? Color.FromArgb(226, 232, 240) : Color.FromArgb(44, 62, 80);
-    public static Color Exito => Color.FromArgb(22, 160, 133);   // #16A085 verde azulado (teal)
-    public static Color Alerta => Color.FromArgb(214, 69, 65);   // #D64541 coral sobrio
+    // ───────────── Paleta oficial (en armonía con Naranja Primario) ─────────────
+    public static Color Primario => Oscuro ? Color.FromArgb(44, 22, 12) : Color.FromArgb(124, 45, 18);        // #7C2D12 terracota profundo (menú y headers)
+    public static Color Secundario => Oscuro ? Color.FromArgb(249, 115, 22) : Color.FromArgb(234, 88, 12);   // #EA580C naranja acción principal
+    public static Color AzulAcero => Oscuro ? Color.FromArgb(245, 158, 11) : Color.FromArgb(217, 119, 6);    // #D97706 ámbar tostado (edición / secundario)
+    public static Color Fondo => Oscuro ? Color.FromArgb(28, 24, 21) : Color.FromArgb(253, 251, 247);        // #FDFBF7 marfil cálido / carbón cálido
+    public static Color Tarjeta => Oscuro ? Color.FromArgb(41, 35, 31) : Color.White;
+    public static Color TextoPrincipal => Oscuro ? Color.FromArgb(245, 240, 235) : Color.FromArgb(55, 42, 34); // #372A22 café oscuro cálido
+    public static Color Exito => Color.FromArgb(21, 128, 61);                                                // #15803D verde bosque armónico
+    public static Color Alerta => Color.FromArgb(220, 38, 38);                                               // #DC2626 rojo carmesí
 
-    public static Color Borde => Oscuro ? Color.FromArgb(62, 70, 86) : Color.FromArgb(222, 226, 232);
-    public static Color FilaAlterna => Oscuro ? Color.FromArgb(42, 49, 62) : Color.FromArgb(249, 250, 252);
-    public static Color Neutro => Oscuro ? Color.FromArgb(58, 66, 82) : Color.FromArgb(224, 230, 237);
+    public static Color Borde => Oscuro ? Color.FromArgb(72, 62, 55) : Color.FromArgb(235, 224, 213);
+    public static Color FilaAlterna => Oscuro ? Color.FromArgb(48, 41, 36) : Color.FromArgb(255, 249, 242);
+    public static Color Neutro => Oscuro ? Color.FromArgb(68, 58, 52) : Color.FromArgb(242, 232, 222);
 
     // ───────────── Conversión claro <-> oscuro ─────────────
     private static readonly (Color Claro, Color Oscuro, bool SoloFondo)[] Pares =
     {
-        (Color.FromArgb(244, 246, 249), Color.FromArgb(24, 28, 36), true),
-        (Color.FromArgb(255, 255, 255), Color.FromArgb(36, 42, 54), true),
-        (Color.FromArgb(30, 58, 95), Color.FromArgb(15, 23, 38), true),
-        (Color.FromArgb(41, 128, 185), Color.FromArgb(52, 152, 219), true),
-        (Color.FromArgb(44, 95, 138), Color.FromArgb(56, 103, 148), true),
-        (Color.FromArgb(44, 62, 80), Color.FromArgb(226, 232, 240), false),
-        (Color.FromArgb(222, 226, 232), Color.FromArgb(62, 70, 86), true),
-        (Color.FromArgb(249, 250, 252), Color.FromArgb(42, 49, 62), true),
-        (Color.FromArgb(248, 250, 252), Color.FromArgb(42, 49, 62), true),
-        (Color.FromArgb(224, 230, 237), Color.FromArgb(58, 66, 82), true),
-        (Color.FromArgb(214, 234, 248), Color.FromArgb(60, 84, 120), true),
-        (Color.FromArgb(127, 140, 141), Color.FromArgb(160, 170, 180), false)
+        (Color.FromArgb(253, 251, 247), Color.FromArgb(28, 24, 21), true),
+        (Color.FromArgb(255, 255, 255), Color.FromArgb(41, 35, 31), true),
+        (Color.FromArgb(124, 45, 18), Color.FromArgb(44, 22, 12), true),
+        (Color.FromArgb(234, 88, 12), Color.FromArgb(249, 115, 22), true),
+        (Color.FromArgb(217, 119, 6), Color.FromArgb(245, 158, 11), true),
+        (Color.FromArgb(55, 42, 34), Color.FromArgb(245, 240, 235), false),
+        (Color.FromArgb(235, 224, 213), Color.FromArgb(72, 62, 55), true),
+        (Color.FromArgb(255, 249, 242), Color.FromArgb(48, 41, 36), true),
+        (Color.FromArgb(254, 247, 238), Color.FromArgb(48, 41, 36), true),
+        (Color.FromArgb(242, 232, 222), Color.FromArgb(68, 58, 52), true),
+        (Color.FromArgb(255, 237, 213), Color.FromArgb(92, 45, 22), true),
+        (Color.FromArgb(145, 130, 120), Color.FromArgb(180, 168, 158), false)
     };
 
     private static Color Convertir(Color color, bool esFondo)
@@ -79,9 +79,9 @@ public static class Tema
         if (control is Label lbl)
         {
             int fg = lbl.ForeColor.ToArgb();
-            if (fg == Color.FromArgb(30, 58, 95).ToArgb() || fg == Color.FromArgb(120, 175, 230).ToArgb())
-                lbl.ForeColor = Oscuro ? Color.FromArgb(120, 175, 230) : Color.FromArgb(30, 58, 95);
-            else if (fg == Color.FromArgb(41, 128, 185).ToArgb() || fg == Color.FromArgb(52, 152, 219).ToArgb())
+            if (fg == Color.FromArgb(124, 45, 18).ToArgb() || fg == Color.FromArgb(253, 186, 116).ToArgb())
+                lbl.ForeColor = Oscuro ? Color.FromArgb(253, 186, 116) : Color.FromArgb(124, 45, 18);
+            else if (fg == Color.FromArgb(234, 88, 12).ToArgb() || fg == Color.FromArgb(249, 115, 22).ToArgb())
                 lbl.ForeColor = Secundario;
         }
 
@@ -160,7 +160,7 @@ public static class Tema
     }
 
     public static Label CrearTitulo(string texto) => CrearLabel(texto, 18f, true);
-    public static Label CrearSubtitulo(string texto) => CrearLabel(texto, 11f, false, Color.FromArgb(44, 62, 80));
+    public static Label CrearSubtitulo(string texto) => CrearLabel(texto, 11f, false, Color.FromArgb(55, 42, 34));
 
     // ───────────── Paneles / tarjetas ─────────────
     public static Panel CrearTarjeta(int ancho, int alto)
@@ -205,23 +205,23 @@ public static class Tema
         return btn;
     }
 
-    /// <summary>Botón de acción principal (azul cobalto).</summary>
+    /// <summary>Botón de acción principal (naranja vibrante).</summary>
     public static Button BotonPrincipal(string texto, int ancho = 150, int alto = 38)
         => CrearBoton(texto, Secundario, ancho, alto);
 
-    /// <summary>Botón de edición / actualización (azul acero).</summary>
+    /// <summary>Botón de edición / actualización (ámbar tostado).</summary>
     public static Button BotonSecundario(string texto, int ancho = 150, int alto = 38)
         => CrearBoton(texto, AzulAcero, ancho, alto);
 
-    /// <summary>Botón de confirmación / guardado (verde azulado).</summary>
+    /// <summary>Botón de confirmación / guardado (verde bosque).</summary>
     public static Button BotonExito(string texto, int ancho = 150, int alto = 38)
         => CrearBoton(texto, Exito, ancho, alto);
 
-    /// <summary>Botón de acción destructiva (coral).</summary>
+    /// <summary>Botón de acción destructiva (rojo carmesí).</summary>
     public static Button BotonPeligro(string texto, int ancho = 150, int alto = 38)
         => CrearBoton(texto, Alerta, ancho, alto);
 
-    /// <summary>Botón neutro (gris azulado) para acciones secundarias: Cancelar, Limpiar, etc.</summary>
+    /// <summary>Botón neutro (arena cálido) para acciones secundarias: Cancelar, Limpiar, etc.</summary>
     public static Button BotonNeutro(string texto, int ancho = 150, int alto = 38)
         => CrearBoton(texto, Neutro, ancho, alto, TextoPrincipal);
 
@@ -361,7 +361,7 @@ public static class Tema
             ForeColor = TextoPrincipal,
             Font = Fuente(10f),
             Padding = new Padding(8, 0, 0, 0),
-            SelectionBackColor = Oscuro ? Color.FromArgb(60, 84, 120) : Color.FromArgb(214, 234, 248),
+            SelectionBackColor = Oscuro ? Color.FromArgb(92, 45, 22) : Color.FromArgb(255, 237, 213),
             SelectionForeColor = TextoPrincipal
         };
         grid.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle

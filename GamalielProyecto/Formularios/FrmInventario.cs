@@ -57,11 +57,11 @@ public class FrmInventario : Form
         Controls.Add(lblTitulo);
 
         // ══════════════════════════════════════════════════════════════
-        // PARTE SUPERIOR: TARJETA BLANCA HORIZONTAL DE GESTIÓN
+        // PARTE SUPERIOR: TARJETA HORIZONTAL DE GESTIÓN
         // ══════════════════════════════════════════════════════════════
         var pnlSuperior = new Panel
         {
-            BackColor = Color.White,
+            BackColor = Tema.Tarjeta,
             Location = new Point(25, 65),
             Size = new Size(850, 165),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
@@ -168,7 +168,7 @@ public class FrmInventario : Form
         var lblNotaUnidad = new Label
         {
             Text = "* Todas las existencias se contabilizan en kilogramos (kg) para el cálculo automático de autonomía.",
-            ForeColor = Color.FromArgb(127, 140, 141),
+            ForeColor = Color.FromArgb(145, 130, 120),
             Font = Tema.Fuente(8.5f, FontStyle.Italic),
             Location = new Point(20, 118),
             AutoSize = true
@@ -199,7 +199,7 @@ public class FrmInventario : Form
 
         var pnlTabla = new Panel
         {
-            BackColor = Color.White,
+            BackColor = Tema.Tarjeta,
             Padding = new Padding(10),
             Location = new Point(25, 280),
             Size = new Size(850, 325),
@@ -209,7 +209,7 @@ public class FrmInventario : Form
         dgvInventario = new DataGridView
         {
             Dock = DockStyle.Fill,
-            BackgroundColor = Color.White,
+            BackgroundColor = Tema.Tarjeta,
             BorderStyle = BorderStyle.None,
             AllowUserToAddRows = false,
             AllowUserToDeleteRows = false,
@@ -222,10 +222,12 @@ public class FrmInventario : Form
             RowTemplate = { Height = 36 }
         };
 
-        // Cabecera #1E3A5F
+        // Cabecera terracota/naranja (evita azul en columna ID seleccionada)
         Tema.HabilitarDobleBuffer(dgvInventario);
         dgvInventario.ColumnHeadersDefaultCellStyle.BackColor = Tema.Primario;
         dgvInventario.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+        dgvInventario.ColumnHeadersDefaultCellStyle.SelectionBackColor = Tema.Primario;
+        dgvInventario.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
         dgvInventario.ColumnHeadersDefaultCellStyle.Font = Tema.Fuente(10f, FontStyle.Bold);
         dgvInventario.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         dgvInventario.ColumnHeadersHeight = 52;
@@ -233,9 +235,9 @@ public class FrmInventario : Form
         dgvInventario.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
         dgvInventario.ScrollBars = ScrollBars.Both;
 
-        // Filas alternas
-        dgvInventario.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
-        dgvInventario.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 234, 248);
+        // Filas alternas y selección cálida
+        dgvInventario.AlternatingRowsDefaultCellStyle.BackColor = Tema.FilaAlterna;
+        dgvInventario.DefaultCellStyle.SelectionBackColor = Tema.Oscuro ? Color.FromArgb(92, 45, 22) : Color.FromArgb(255, 237, 213);
         dgvInventario.DefaultCellStyle.SelectionForeColor = Tema.TextoPrincipal;
 
         // Columnas solicitadas
@@ -244,8 +246,6 @@ public class FrmInventario : Form
         dgvInventario.Columns.Add("descripcion", "Descripción");
         dgvInventario.Columns.Add("stock_kg", "Stock Disponible (kg)");
         dgvInventario.Columns.Add("unidad_medida", "Unidad");
-
-        
 
         // Distribución proporcional: conserva legibles los encabezados y datos.
         dgvInventario.Columns["id_alimento"].FillWeight = 8;
@@ -258,7 +258,8 @@ public class FrmInventario : Form
         dgvInventario.Columns["stock_kg"].MinimumWidth = 85;
         dgvInventario.Columns["unidad_medida"].FillWeight = 16;
         dgvInventario.Columns["unidad_medida"].MinimumWidth = 85;
-// Al hacer clic en una fila, carga los datos arriba para facilitar "Actualizar Stock"
+
+        // Al hacer clic en una fila, carga los datos arriba para facilitar "Actualizar Stock"
         dgvInventario.CellClick += DgvInventario_CellClick;
 
         pnlTabla.Controls.Add(dgvInventario);

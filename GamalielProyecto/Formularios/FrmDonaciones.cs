@@ -60,7 +60,7 @@ public class FrmDonaciones : Form
         // ══════════════════════════════════════════════════════════════
         var pnlFormulario = new Panel
         {
-            BackColor = Color.White,
+            BackColor = Tema.Tarjeta,
             Location = new Point(25, 65),
             Size = new Size(850, 235),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
@@ -223,7 +223,7 @@ public class FrmDonaciones : Form
 
         var pnlTabla = new Panel
         {
-            BackColor = Color.White,
+            BackColor = Tema.Tarjeta,
             Padding = new Padding(10),
             Location = new Point(25, 348),
             Size = new Size(850, 260),
@@ -233,7 +233,7 @@ public class FrmDonaciones : Form
         dgvDonaciones = new DataGridView
         {
             Dock = DockStyle.Fill,
-            BackgroundColor = Color.White,
+            BackgroundColor = Tema.Tarjeta,
             BorderStyle = BorderStyle.None,
             AllowUserToAddRows = false,
             AllowUserToDeleteRows = false,
@@ -249,6 +249,8 @@ public class FrmDonaciones : Form
         Tema.HabilitarDobleBuffer(dgvDonaciones);
         dgvDonaciones.ColumnHeadersDefaultCellStyle.BackColor = Tema.Primario;
         dgvDonaciones.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+        dgvDonaciones.ColumnHeadersDefaultCellStyle.SelectionBackColor = Tema.Primario;
+        dgvDonaciones.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
         dgvDonaciones.ColumnHeadersDefaultCellStyle.Font = Tema.Fuente(10f, FontStyle.Bold);
         dgvDonaciones.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         dgvDonaciones.ColumnHeadersHeight = 52;
@@ -256,8 +258,8 @@ public class FrmDonaciones : Form
         dgvDonaciones.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
         dgvDonaciones.ScrollBars = ScrollBars.Both;
 
-        dgvDonaciones.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
-        dgvDonaciones.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 234, 248);
+        dgvDonaciones.AlternatingRowsDefaultCellStyle.BackColor = Tema.FilaAlterna;
+        dgvDonaciones.DefaultCellStyle.SelectionBackColor = Tema.Oscuro ? Color.FromArgb(92, 45, 22) : Color.FromArgb(255, 237, 213);
         dgvDonaciones.DefaultCellStyle.SelectionForeColor = Tema.TextoPrincipal;
 
         // Columnas solicitadas
@@ -268,8 +270,6 @@ public class FrmDonaciones : Form
         dgvDonaciones.Columns.Add("cantidad_kg", "Cantidad (kg)");
         dgvDonaciones.Columns.Add("fecha_donacion", "Fecha");
         dgvDonaciones.Columns.Add("validado_por", "Validado por");
-
-        
 
         // Distribución proporcional: conserva legibles los encabezados y datos.
         dgvDonaciones.Columns["id_donacion"].FillWeight = 8;
@@ -286,7 +286,8 @@ public class FrmDonaciones : Form
         dgvDonaciones.Columns["fecha_donacion"].MinimumWidth = 85;
         dgvDonaciones.Columns["validado_por"].FillWeight = 19;
         dgvDonaciones.Columns["validado_por"].MinimumWidth = 85;
-pnlTabla.Controls.Add(dgvDonaciones);
+
+        pnlTabla.Controls.Add(dgvDonaciones);
 
         Controls.Add(pnlFormulario);
         Controls.Add(pnlTabla);

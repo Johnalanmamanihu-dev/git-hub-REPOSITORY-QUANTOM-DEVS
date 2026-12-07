@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -76,7 +77,7 @@ public class FrmAlimentacion : Form
         // ══════════════════════════════════════════════════════════════
         var pnlParametros = new Panel
         {
-            BackColor = Color.White,
+            BackColor = Tema.Tarjeta,
             Location = new Point(25, 65),
             Size = new Size(390, 250),
             Anchor = AnchorStyles.Top | AnchorStyles.Left
@@ -179,7 +180,7 @@ public class FrmAlimentacion : Form
         // ══════════════════════════════════════════════════════════════
         var pnlResumen = new Panel
         {
-            BackColor = Color.White,
+            BackColor = Tema.Tarjeta,
             Location = new Point(435, 65),
             Size = new Size(440, 250),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
@@ -231,7 +232,7 @@ public class FrmAlimentacion : Form
 
         var pnlSeparador = new Panel
         {
-            BackColor = Color.FromArgb(224, 230, 237),
+            BackColor = Tema.Borde,
             Location = new Point(20, 152),
             Size = new Size(395, 1),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
@@ -281,7 +282,7 @@ public class FrmAlimentacion : Form
 
         var pnlTabla = new Panel
         {
-            BackColor = Color.White,
+            BackColor = Tema.Tarjeta,
             Padding = new Padding(10),
             Location = new Point(25, 352),
             Size = new Size(850, 255),
@@ -291,7 +292,7 @@ public class FrmAlimentacion : Form
         dgvConsumoDiario = new DataGridView
         {
             Dock = DockStyle.Fill,
-            BackgroundColor = Color.White,
+            BackgroundColor = Tema.Tarjeta,
             BorderStyle = BorderStyle.None,
             AllowUserToAddRows = false,
             AllowUserToDeleteRows = false,
@@ -306,6 +307,8 @@ public class FrmAlimentacion : Form
         Tema.HabilitarDobleBuffer(dgvConsumoDiario);
         dgvConsumoDiario.ColumnHeadersDefaultCellStyle.BackColor = Tema.Primario;
         dgvConsumoDiario.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+        dgvConsumoDiario.ColumnHeadersDefaultCellStyle.SelectionBackColor = Tema.Primario;
+        dgvConsumoDiario.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
         dgvConsumoDiario.ColumnHeadersDefaultCellStyle.Font = Tema.Fuente(10f, FontStyle.Bold);
         dgvConsumoDiario.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         dgvConsumoDiario.ColumnHeadersHeight = 52;
@@ -313,8 +316,8 @@ public class FrmAlimentacion : Form
         dgvConsumoDiario.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
         dgvConsumoDiario.ScrollBars = ScrollBars.Both;
 
-        dgvConsumoDiario.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
-        dgvConsumoDiario.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 234, 248);
+        dgvConsumoDiario.AlternatingRowsDefaultCellStyle.BackColor = Tema.FilaAlterna;
+        dgvConsumoDiario.DefaultCellStyle.SelectionBackColor = Tema.Oscuro ? Color.FromArgb(92, 45, 22) : Color.FromArgb(255, 237, 213);
         dgvConsumoDiario.DefaultCellStyle.SelectionForeColor = Tema.TextoPrincipal;
 
         // Columnas solicitadas
@@ -324,8 +327,6 @@ public class FrmAlimentacion : Form
         dgvConsumoDiario.Columns.Add("grandes", "Grandes");
         dgvConsumoDiario.Columns.Add("total_consumido", "Total Consumido (kg)");
         dgvConsumoDiario.Columns.Add("autonomia", "Autonomía (días)");
-
-        
 
         // Distribución proporcional: conserva legibles los encabezados y datos.
         dgvConsumoDiario.Columns["fecha"].FillWeight = 14;
@@ -340,7 +341,8 @@ public class FrmAlimentacion : Form
         dgvConsumoDiario.Columns["total_consumido"].MinimumWidth = 85;
         dgvConsumoDiario.Columns["autonomia"].FillWeight = 19;
         dgvConsumoDiario.Columns["autonomia"].MinimumWidth = 85;
-pnlTabla.Controls.Add(dgvConsumoDiario);
+
+        pnlTabla.Controls.Add(dgvConsumoDiario);
 
         Controls.Add(pnlParametros);
         Controls.Add(pnlResumen);
