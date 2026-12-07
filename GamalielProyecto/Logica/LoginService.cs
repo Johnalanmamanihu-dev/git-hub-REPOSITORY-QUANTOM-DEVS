@@ -9,11 +9,35 @@ public class UsuarioSesion
     public int IdAlbergue { get; set; }
     public string NombreCompleto { get; set; } = "";
     public string Rol { get; set; } = "";
+
+    public string RolNormalizado => Sesion.NormalizarRol(Rol);
+    public bool EsAdministrador => Sesion.EsRolAdministrador(Rol);
+    public bool EsEncargado => Sesion.EsRolEncargado(Rol);
 }
 
 public static class Sesion
 {
     public static UsuarioSesion? Actual { get; set; }
+
+    public static string RolActual => NormalizarRol(Actual?.Rol);
+    public static bool EsAdministrador => Actual?.EsAdministrador ?? false;
+    public static bool EsEncargado => Actual?.EsEncargado ?? false;
+
+    public static string NormalizarRol(string? rol) => string.IsNullOrWhiteSpace(rol) ? "" : rol.Trim();
+
+    public static bool EsRolAdministrador(string? rol)
+    {
+        string normalizado = NormalizarRol(rol);
+        return string.Equals(normalizado, "Administrador", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizado, "admin", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool EsRolEncargado(string? rol)
+    {
+        string normalizado = NormalizarRol(rol);
+        return string.Equals(normalizado, "Encargado", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalizado, "encargado", StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 public static class LoginService

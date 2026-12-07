@@ -32,6 +32,16 @@ public class FrmInventario : Form
         InicializarComponentes();
         btnAgregarAlimento.Click += BtnAgregarAlimento_Click;
         btnActualizarStock.Click += BtnActualizarStock_Click;
+        AplicarPermisosPorRol();
+        Load += (s, e) => AplicarPermisosPorRol();
+    }
+
+    public void AplicarPermisosPorRol()
+    {
+        bool esAdmin = Sesion.EsAdministrador;
+        btnLimpiar.Visible = esAdmin;
+        btnLimpiar.Enabled = esAdmin;
+        btnActualizarStock.Width = esAdmin ? 140 : 205;
     }
 
     private void InicializarComponentes()
@@ -283,6 +293,13 @@ public class FrmInventario : Form
 
     private void BtnLimpiar_Click(object? sender, EventArgs e)
     {
+        if (!Sesion.EsAdministrador)
+        {
+            MessageBox.Show(this, "No tiene permisos para eliminar alimentos del inventario.", "Acceso denegado",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
         if (dgvInventario.SelectedRows.Count == 0)
         {
             MessageBox.Show("Seleccione una fila completa de la tabla para eliminarla.", "Sin selección", MessageBoxButtons.OK, MessageBoxIcon.Information);

@@ -198,13 +198,14 @@ public class FrmLogin : Form
             Sesion.Actual = usuario;
         }
 
-        // Navegación temporal para pruebas
-        var principal = new FrmPrincipal();
+        // Abre la ventana principal pasando la sesión autenticada
+        var principal = new FrmPrincipal(Sesion.Actual);
         principal.FormClosed += (s, args) =>
         {
             if (principal.CerrandoSesion)
             {
                 // "Cerrar Sesión": vuelve a mostrar el login limpio
+                Sesion.Actual = null;
                 txtPassword.Clear();
                 ActiveControl = txtCorreo;
                 AplicarModoActual();

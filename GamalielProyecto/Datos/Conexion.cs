@@ -8,7 +8,7 @@ public static class Conexion
     private static readonly uint Puerto = 3306;
     private static readonly string BaseDatos = "albergue_db";
     private static readonly string Usuario = "root";
-    private static readonly string Password = "root";
+    private static readonly string Password = "03092005";
 
     public static MySqlConnection ObtenerConexion()
     {

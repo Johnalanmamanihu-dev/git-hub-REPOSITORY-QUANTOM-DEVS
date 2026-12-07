@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using RefugioGamaliel.Logica;
 using RefugioGamaliel.Utilidades;
 
 namespace RefugioGamaliel.Formularios;
@@ -28,14 +29,23 @@ public class FrmPrincipal : Form
 
     private Form? _formularioActual;
     private Button? _botonActivo;
+    private readonly UsuarioSesion? _usuarioActual;
     private readonly Dictionary<Type, Form> _cacheFormularios = new();
     private readonly Dictionary<Form, bool> _temaPorFormulario = new();
 
     /// <summary>True cuando el usuario eligió "Cerrar Sesión" (FrmLogin lo usa para volver a mostrarse).</summary>
     public bool CerrandoSesion { get; private set; }
 
-    public FrmPrincipal()
+    public FrmPrincipal() : this(Sesion.Actual)
     {
+    }
+
+    public FrmPrincipal(UsuarioSesion? usuario)
+    {
+        _usuarioActual = usuario ?? Sesion.Actual;
+        if (usuario != null)
+            Sesion.Actual = usuario;
+
         InicializarComponentes();
     }
 
@@ -132,10 +142,111 @@ public class FrmPrincipal : Form
         Controls.Add(pnlContenedor);   // Fill: se agrega primero
         Controls.Add(pnlMenuLateral);  // Left: se agrega después
 
-        // Al abrir, muestra el Dashboard
-        Load += (s, e) => btnDashboard.PerformClick();
+        // Al abrir, aplica permisos por rol y carga la vista inicial permitida
+        Load += FrmPrincipal_Load;
 
         ResumeLayout(false);
+    }
+
+    // ═════════════════════════ CONTROL DE ACCESO POR ROL ═════════════════════════
+
+    private UsuarioSesion? UsuarioActivo => _usuarioActual ?? Sesion.Actual;
+    private string RolActual => Sesion.NormalizarRol(UsuarioActivo?.Rol);
+    private bool EsAdministrador => Sesion.EsRolAdministrador(RolActual);
+    private bool EsEncargado => Sesion.EsRolEncargado(RolActual);
+
+    /// <summary>
+    /// Configura los botones visibles y habilitados del menú lateral según el rol del usuario autenticado.
+    /// </summary>
+    public void AplicarPermisosPorRol()
+    {
+        bool esAdmin = EsAdministrador;
+        bool esEncargado = EsEncargado;
+
+        if (UsuarioActivo is UsuarioSesion u && !string.IsNullOrEmpty(RolActual))
+            Text = $"Refugio Gamaliel - Control de alimento y donaciones ({u.NombreCompleto} - {RolActual})";
+
+        btnDashboard.Visible = esAdmin;
+        btnDashboard.Enabled = esAdmin;
+
+        btnDonaciones.Visible = esAdmin;
+        btnDonaciones.Enabled = esAdmin;
+
+        bool puedeOperarModulos = esAdmin || esEncargado;
+        btnPerros.Visible = puedeOperarModulos;
+        btnPerros.Enabled = puedeOperarModulos;
+
+        btnInventario.Visible = puedeOperarModulos;
+        btnInventario.Enabled = puedeOperarModulos;
+
+        btnAlimentacion.Visible = puedeOperarModulos;
+        btnAlimentacion.Enabled = puedeOperarModulos;
+
+        btnModoEcologico.Visible = true;
+        btnModoEcologico.Enabled = true;
+
+        btnCerrarSesion.Visible = true;
+        btnCerrarSesion.Enabled = true;
+
+        if (_formularioActual != null && !_formularioActual.IsDisposed && !TienePermisoModulo(_formularioActual.GetType()))
+        {
+            _formularioActual.Hide();
+            _formularioActual = null;
+            _botonActivo = null;
+        }
+    }
+
+    /// <summary>Indica si el usuario actual tiene permiso para abrir el tipo de formulario indicado.</summary>
+    public bool TienePermisoModulo(Type tipoFormulario)
+    {
+        if (EsAdministrador)
+            return true;
+
+        if (EsEncargado)
+        {
+            return tipoFormulario == typeof(FrmPerros)
+                || tipoFormulario == typeof(FrmAlimentacion)
+                || tipoFormulario == typeof(FrmInventario);
+        }
+
+        return false;
+    }
+
+    private bool ValidarPermisoModulo(Type tipoFormulario)
+    {
+        if (TienePermisoModulo(tipoFormulario))
+            return true;
+
+        MessageBox.Show(
+            this,
+            "No tiene permisos para acceder a este módulo.",
+            "Acceso denegado",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Warning);
+        return false;
+    }
+
+    private void FrmPrincipal_Load(object? sender, EventArgs e)
+    {
+        AplicarPermisosPorRol();
+
+        if (EsAdministrador)
+        {
+            btnDashboard.PerformClick();
+        }
+        else if (EsEncargado)
+        {
+            btnPerros.PerformClick();
+        }
+        else
+        {
+            MessageBox.Show(
+                this,
+                "Su usuario no tiene permisos asignados para acceder a los módulos del sistema.",
+                "Acceso restringido",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+        }
     }
 
     // ═════════════════════════ NAVEGACIÓN ═════════════════════════
@@ -146,6 +257,9 @@ public class FrmPrincipal : Form
     /// </summary>
     private void MostrarFormulario<T>(Func<T> crear) where T : Form
     {
+        if (!ValidarPermisoModulo(typeof(T)))
+            return;
+
         var tipo = typeof(T);
         if (!_cacheFormularios.TryGetValue(tipo, out var formHijo) || formHijo.IsDisposed)
         {
@@ -192,6 +306,12 @@ public class FrmPrincipal : Form
     /// </summary>
     public void AbrirFormularioHijo(Form formHijo)
     {
+        if (formHijo == null)
+            return;
+
+        if (!ValidarPermisoModulo(formHijo.GetType()))
+            return;
+
         pnlContenedor.SuspendLayout();
         try
         {
@@ -223,12 +343,14 @@ public class FrmPrincipal : Form
                 f.CargarDatos();
                 break;
             case FrmPerros f:
+                f.AplicarPermisosPorRol();
                 f.CargarPerros();
                 break;
             case FrmDonaciones f:
                 f.CargarDatos();
                 break;
             case FrmInventario f:
+                f.AplicarPermisosPorRol();
                 f.CargarDatos();
                 break;
             case FrmAlimentacion f:
@@ -247,30 +369,45 @@ public class FrmPrincipal : Form
 
     private void btnDashboard_Click(object? sender, EventArgs e)
     {
+        if (!ValidarPermisoModulo(typeof(FrmDashboard)))
+            return;
+
         MarcarActivo(btnDashboard);
         MostrarFormulario(() => new FrmDashboard());
     }
 
     private void btnPerros_Click(object? sender, EventArgs e)
     {
+        if (!ValidarPermisoModulo(typeof(FrmPerros)))
+            return;
+
         MarcarActivo(btnPerros);
         MostrarFormulario(() => new FrmPerros());
     }
 
     private void btnDonaciones_Click(object? sender, EventArgs e)
     {
+        if (!ValidarPermisoModulo(typeof(FrmDonaciones)))
+            return;
+
         MarcarActivo(btnDonaciones);
         MostrarFormulario(() => new FrmDonaciones());
     }
 
     private void btnInventario_Click(object? sender, EventArgs e)
     {
+        if (!ValidarPermisoModulo(typeof(FrmInventario)))
+            return;
+
         MarcarActivo(btnInventario);
         MostrarFormulario(() => new FrmInventario());
     }
 
     private void btnAlimentacion_Click(object? sender, EventArgs e)
     {
+        if (!ValidarPermisoModulo(typeof(FrmAlimentacion)))
+            return;
+
         MarcarActivo(btnAlimentacion);
         MostrarFormulario(() => new FrmAlimentacion());
     }

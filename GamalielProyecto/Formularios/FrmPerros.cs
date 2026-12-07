@@ -28,6 +28,16 @@ namespace RefugioGamaliel.Formularios
             ConfigurarFormulario();
             InicializarComponentes();
             ConectarEventos();
+            AplicarPermisosPorRol();
+            Load += (s, e) => AplicarPermisosPorRol();
+        }
+
+        public void AplicarPermisosPorRol()
+        {
+            bool esAdmin = Sesion.EsAdministrador;
+            btnEliminar.Visible = esAdmin;
+            btnEliminar.Enabled = esAdmin;
+            btnLimpiar.Location = esAdmin ? new Point(20, 456) : new Point(20, 408);
         }
 
         private void ConfigurarFormulario()
@@ -365,6 +375,13 @@ namespace RefugioGamaliel.Formularios
 
         private void BtnEliminar_Click(object? sender, EventArgs e)
         {
+            if (!Sesion.EsAdministrador)
+            {
+                MessageBox.Show(this, "No tiene permisos para eliminar registros de perros.", "Acceso denegado",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             int? id = IdSeleccionado();
             if (id == null)
             {
