@@ -37,7 +37,7 @@ public static class AlimentacionService
         {
             using var con = Conexion.ObtenerConexion();
             con.Open();
-            const string sql = "SELECT tamano, COUNT(*) FROM perro WHERE id_albergue = @alb GROUP BY tamano";
+            const string sql = "SELECT tamano, COUNT(*) FROM perro WHERE id_albergue = @alb AND activo = 1 GROUP BY tamano";
             using var cmd = new MySqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
             using var rd = cmd.ExecuteReader();
@@ -111,16 +111,16 @@ public static class AlimentacionService
             con.Open();
             using var tx = con.BeginTransaction();
 
-            // 1. Perros del albergue
+            // 1. Perros activos del albergue
             var perros = new List<(int Id, string Tamano)>();
-            const string sqlPerros = "SELECT id_perro, tamano FROM perro WHERE id_albergue = @alb";
+            const string sqlPerros = "SELECT id_perro, tamano FROM perro WHERE id_albergue = @alb AND activo = 1";
             using (var cmd = new MySqlCommand(sqlPerros, con, tx))
             {
                 cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
                 using var rd = cmd.ExecuteReader();
                 while (rd.Read()) perros.Add((rd.GetInt32(0), rd.GetString(1)));
             }
-            if (perros.Count == 0) { error = "No hay perros registrados."; return null; }
+            if (perros.Count == 0) { error = "No hay perros activos registrados."; return null; }
 
             // 2. Una fila de consumo por perro
             DateTime hoy = DateTime.Today;
@@ -225,7 +225,7 @@ public static class AlimentacionService
 
             const string sqlBase = @"SELECT id_alimento, nombre, descripcion, stock_kg, unidad_medida
                                      FROM alimento WHERE id_albergue = @alb ORDER BY nombre;
-                                     SELECT tamano, COUNT(*) FROM perro WHERE id_albergue = @alb GROUP BY tamano;";
+                                     SELECT tamano, COUNT(*) FROM perro WHERE id_albergue = @alb AND activo = 1 GROUP BY tamano;";
             using (var cmd = new MySqlCommand(sqlBase, con))
             {
                 cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);

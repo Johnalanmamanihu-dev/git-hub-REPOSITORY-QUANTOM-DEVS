@@ -155,7 +155,7 @@ namespace RefugioGamaliel.Formularios
             // Botones de acción CRUD (paleta sincronizada con tema naranja)
             btnGuardar = CrearBoton("Guardar Registro", Tema.Secundario, Color.White, new Point(20, 310), new Size(275, 40));
             btnEditar = CrearBoton("Modificar Seleccionado", Tema.AzulAcero, Color.White, new Point(20, 360), new Size(275, 38));
-            btnEliminar = CrearBoton("Dar de Baja / Eliminar", Tema.Alerta, Color.White, new Point(20, 408), new Size(275, 38));
+            btnEliminar = CrearBoton("Desactivar Perro", Tema.Alerta, Color.White, new Point(20, 408), new Size(275, 38));
             btnLimpiar = CrearBoton("Limpiar Campos", Tema.Neutro, Tema.TextoPrincipal, new Point(20, 456), new Size(275, 35));
 
             btnLimpiar.Click += (s, e) => LimpiarFormulario();
@@ -219,20 +219,25 @@ namespace RefugioGamaliel.Formularios
             dgvPerros.Columns.Add("tamano", "Tamaño");
             dgvPerros.Columns.Add("racion", "Ración (g)");
             dgvPerros.Columns.Add("fecha_ingreso", "Fecha Ingreso");
+            dgvPerros.Columns.Add("estado", "Estado");
 
-            dgvPerros.Columns["id_perro"].FillWeight = 10;
+            dgvPerros.Columns["id_perro"].FillWeight = 9;
             dgvPerros.Columns["id_perro"].MinimumWidth = 45;
-            dgvPerros.Columns["nombre"].FillWeight = 26;
+            dgvPerros.Columns["nombre"].FillWeight = 23;
             dgvPerros.Columns["nombre"].MinimumWidth = 90;
-            dgvPerros.Columns["tamano"].FillWeight = 18;
-            dgvPerros.Columns["tamano"].MinimumWidth = 85;
-            dgvPerros.Columns["racion"].FillWeight = 18;
-            dgvPerros.Columns["racion"].MinimumWidth = 85;
-            dgvPerros.Columns["fecha_ingreso"].FillWeight = 28;
+            dgvPerros.Columns["tamano"].FillWeight = 16;
+            dgvPerros.Columns["tamano"].MinimumWidth = 80;
+            dgvPerros.Columns["racion"].FillWeight = 15;
+            dgvPerros.Columns["racion"].MinimumWidth = 75;
+            dgvPerros.Columns["fecha_ingreso"].FillWeight = 22;
             dgvPerros.Columns["fecha_ingreso"].MinimumWidth = 95;
+            dgvPerros.Columns["estado"].FillWeight = 15;
+            dgvPerros.Columns["estado"].MinimumWidth = 75;
 
             // Evento visual al hacer clic en una fila para pasar datos a los TextBox
             dgvPerros.CellClick += DgvPerros_CellClick;
+            dgvPerros.SelectionChanged += (s, e) => ActualizarBotonEstado(EstadoSeleccionado());
+            dgvPerros.CurrentCellChanged += (s, e) => ActualizarBotonEstado(EstadoSeleccionado());
 
             pnlTabla.Controls.Add(dgvPerros);
 
@@ -280,6 +285,7 @@ namespace RefugioGamaliel.Formularios
                 {
                     dtpFechaIngreso.Value = fecha;
                 }
+                ActualizarBotonEstado(EstadoSeleccionado());
             }
         }
 
@@ -288,6 +294,7 @@ namespace RefugioGamaliel.Formularios
             txtNombrePerro.Clear();
             cmbTamano.SelectedIndex = 0;
             dtpFechaIngreso.Value = DateTime.Now;
+            ActualizarBotonEstado(EstadoSeleccionado());
             txtNombrePerro.Focus();
         }
 
@@ -329,16 +336,55 @@ namespace RefugioGamaliel.Formularios
             dgvPerros.Rows.Clear();
             foreach (var p in resultado.lista)
             {
-                dgvPerros.Rows.Add(p.IdPerro, p.Nombre, p.Tamano, RacionTexto(p.Tamano),
-                                   p.FechaIngreso.ToString("dd/MM/yyyy"));
+                int idx = dgvPerros.Rows.Add(
+                    p.IdPerro,
+                    p.Nombre,
+                    p.Tamano,
+                    RacionTexto(p.Tamano),
+                    p.FechaIngreso.ToString("dd/MM/yyyy"),
+                    p.Activo ? "Activo" : "Inactivo");
+
+                var fila = dgvPerros.Rows[idx];
+                fila.Tag = p.Activo;
+                if (!p.Activo)
+                {
+                    fila.DefaultCellStyle.ForeColor = Color.Gray;
+                    fila.DefaultCellStyle.SelectionForeColor = Color.Gray;
+                }
             }
             dgvPerros.ResumeLayout();
+            ActualizarBotonEstado(EstadoSeleccionado());
         }
 
         private int? IdSeleccionado()
         {
             var valor = dgvPerros.CurrentRow?.Cells["id_perro"].Value;
             return valor == null ? null : Convert.ToInt32(valor);
+        }
+
+        private bool? EstadoSeleccionado()
+        {
+            var fila = dgvPerros.CurrentRow;
+            if (fila == null)
+                return null;
+            if (fila.Tag is bool activo)
+                return activo;
+            string? estado = fila.Cells["estado"].Value?.ToString();
+            return estado == null ? null : string.Equals(estado, "Activo", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void ActualizarBotonEstado(bool? activo)
+        {
+            if (activo == false)
+            {
+                btnEliminar.Text = "Reactivar Perro";
+                Tema.EstilizarBoton(btnEliminar, Tema.Exito, Color.White);
+            }
+            else
+            {
+                btnEliminar.Text = "Desactivar Perro";
+                Tema.EstilizarBoton(btnEliminar, Tema.Alerta, Color.White);
+            }
         }
 
         private void BtnGuardar_Click(object? sender, EventArgs e)
@@ -377,26 +423,41 @@ namespace RefugioGamaliel.Formularios
         {
             if (!Sesion.EsAdministrador)
             {
-                MessageBox.Show(this, "No tiene permisos para eliminar registros de perros.", "Acceso denegado",
+                MessageBox.Show(this, "No tiene permisos para cambiar el estado de los perros.", "Acceso denegado",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             int? id = IdSeleccionado();
-            if (id == null)
+            bool? activoActual = EstadoSeleccionado();
+            if (id == null || activoActual == null)
             {
-                MessageBox.Show("Seleccione un perro de la tabla.", "Eliminar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Seleccione un perro de la tabla.", "Cambiar estado", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            var respuesta = MessageBox.Show("¿Eliminar este perro? Esta acción no se puede deshacer.",
-                                            "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+
+            bool nuevoEstado = !activoActual.Value;
+            string accion = nuevoEstado ? "reactivar" : "desactivar";
+            string detalle = nuevoEstado
+                ? "¿Desea reactivar este perro? Volverá a incluirse en el cálculo de raciones diarias."
+                : "¿Desea desactivar este perro? Se conservará su historial y dejará de contarse en las raciones diarias.";
+
+            var respuesta = MessageBox.Show(this, detalle, $"Confirmar {accion}",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (respuesta != DialogResult.Yes) return;
 
-            if (!PerroService.Eliminar(id.Value, out string error))
+            if (!PerroService.CambiarEstado(id.Value, nuevoEstado, out string error))
             {
-                MessageBox.Show(error, "No se pudo eliminar", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(error, "No se pudo actualizar el estado", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
+            MessageBox.Show(
+                this,
+                nuevoEstado ? "Perro reactivado correctamente." : "Perro desactivado correctamente.",
+                "Estado actualizado",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
             LimpiarFormulario();
             CargarPerros();
         }

@@ -63,6 +63,7 @@ CREATE TABLE `perro` (
   `nombre` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL,
   `tamano` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
   `fecha_ingreso` date NOT NULL,
+  `activo` tinyint(1) NOT NULL DEFAULT '1',
   PRIMARY KEY (`id_perro`),
   KEY `fk_perro_albergue` (`id_albergue`),
   CONSTRAINT `fk_perro_albergue` FOREIGN KEY (`id_albergue`) REFERENCES `albergue` (`id_albergue`) ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -70,14 +71,14 @@ CREATE TABLE `perro` (
 ) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `perro` VALUES 
-(1,1,'Doki','Grande','2025-07-04'),
-(2,1,'Laya','Mediano','2026-12-04'),
-(3,1,'Piston','Grande','2026-12-04'),
-(4,1,'Kaia','Pequeño','2026-12-04'),
-(5,1,'Angelita','Pequeño','2026-12-04'),
-(6,1,'Nasthenka','Grande','2026-12-04'),
-(7,1,'Curly','Pequeño','2026-12-04'),
-(8,1,'Copito','Mediano','2026-12-04');
+(1,1,'Doki','Grande','2025-07-04',1),
+(2,1,'Laya','Mediano','2026-12-04',1),
+(3,1,'Piston','Grande','2026-12-04',1),
+(4,1,'Kaia','Pequeño','2026-12-04',1),
+(5,1,'Angelita','Pequeño','2026-12-04',1),
+(6,1,'Nasthenka','Grande','2026-12-04',1),
+(7,1,'Curly','Pequeño','2026-12-04',1),
+(8,1,'Copito','Mediano','2026-12-04',1);
 
 -- 5. Tabla donante
 DROP TABLE IF EXISTS `donante`;

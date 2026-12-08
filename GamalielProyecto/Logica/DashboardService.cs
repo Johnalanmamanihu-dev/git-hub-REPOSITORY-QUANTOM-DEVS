@@ -55,7 +55,7 @@ public static class DashboardService
             using var con = Conexion.ObtenerConexion();
             con.Open();
             const string sql = @"SELECT
-                                    (SELECT COUNT(*) FROM perro WHERE id_albergue = @alb),
+                                    (SELECT COUNT(*) FROM perro WHERE id_albergue = @alb AND activo = 1),
                                     (SELECT COALESCE(SUM(stock_kg), 0) FROM alimento WHERE id_albergue = @alb),
                                     (SELECT COALESCE(SUM(c.cantidad_total_kg), 0)
                                      FROM consumo_diario c
@@ -101,8 +101,8 @@ public static class DashboardService
             using var con = Conexion.ObtenerConexion();
             con.Open();
 
-            // Total de perros
-            using (var cmd = new MySqlCommand("SELECT COUNT(*) FROM perro WHERE id_albergue = @alb", con))
+            // Total de perros activos
+            using (var cmd = new MySqlCommand("SELECT COUNT(*) FROM perro WHERE id_albergue = @alb AND activo = 1", con))
             {
                 cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
                 resumen.TotalPerros = Convert.ToInt32(cmd.ExecuteScalar());

@@ -9,6 +9,7 @@ public class Perro
     public string Nombre { get; set; } = "";
     public string Tamano { get; set; } = "";
     public DateTime FechaIngreso { get; set; }
+    public bool Activo { get; set; } = true;
 }
 
 public static class PerroService
@@ -24,8 +25,8 @@ public static class PerroService
         {
             using var con = Conexion.ObtenerConexion();
             con.Open();
-            const string sql = @"INSERT INTO perro (id_albergue, nombre, tamano, fecha_ingreso)
-                                 VALUES (@alb, @nombre, @tamano, @fecha)";
+            const string sql = @"INSERT INTO perro (id_albergue, nombre, tamano, fecha_ingreso, activo)
+                                 VALUES (@alb, @nombre, @tamano, @fecha, 1)";
             using var cmd = new MySqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
             cmd.Parameters.AddWithValue("@nombre", nombre.Trim());
@@ -52,10 +53,10 @@ public static class PerroService
         {
             using var con = Conexion.ObtenerConexion();
             con.Open();
-            const string sql = @"SELECT id_perro, nombre, tamano, fecha_ingreso
+            const string sql = @"SELECT id_perro, nombre, tamano, fecha_ingreso, activo
                                  FROM perro
                                  WHERE id_albergue = @alb
-                                 ORDER BY id_perro";
+                                 ORDER BY activo DESC, id_perro ASC";
             using var cmd = new MySqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
             using var rd = cmd.ExecuteReader();
@@ -66,7 +67,8 @@ public static class PerroService
                     IdPerro = rd.GetInt32(0),
                     Nombre = rd.GetString(1),
                     Tamano = rd.GetString(2),
-                    FechaIngreso = rd.GetDateTime(3)
+                    FechaIngreso = rd.GetDateTime(3),
+                    Activo = Convert.ToInt32(rd.GetValue(4)) == 1
                 });
             }
         }
@@ -107,7 +109,7 @@ public static class PerroService
         }
     }
 
-    public static bool Eliminar(int idPerro, out string error)
+    public static bool CambiarEstado(int idPerro, bool nuevoEstado, out string error)
     {
         error = "";
         var sesion = Sesion.Actual;
@@ -117,21 +119,21 @@ public static class PerroService
         {
             using var con = Conexion.ObtenerConexion();
             con.Open();
-            const string sql = "DELETE FROM perro WHERE id_perro = @id AND id_albergue = @alb";
+            const string sql = "UPDATE perro SET activo = @activo WHERE id_perro = @id_perro AND id_albergue = @alb";
             using var cmd = new MySqlCommand(sql, con);
-            cmd.Parameters.AddWithValue("@id", idPerro);
+            cmd.Parameters.AddWithValue("@activo", nuevoEstado ? 1 : 0);
+            cmd.Parameters.AddWithValue("@id_perro", idPerro);
             cmd.Parameters.AddWithValue("@alb", sesion.IdAlbergue);
-            cmd.ExecuteNonQuery();
+            if (cmd.ExecuteNonQuery() != 1)
+            {
+                error = "No se encontró el perro seleccionado.";
+                return false;
+            }
             return true;
-        }
-        catch (MySqlException ex) when (ex.Number == 1451)
-        {
-            error = "No se puede eliminar: el perro tiene consumos de alimento registrados.";
-            return false;
         }
         catch (Exception ex)
         {
-            error = "No se pudo eliminar: " + ex.Message;
+            error = "No se pudo actualizar el estado del perro: " + ex.Message;
             return false;
         }
     }
