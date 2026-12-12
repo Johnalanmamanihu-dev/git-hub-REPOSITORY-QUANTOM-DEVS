@@ -1,5 +1,6 @@
 using MySqlConnector;
 using RefugioGamaliel.Datos;
+using RefugioGamaliel.Utilidades;
 
 namespace RefugioGamaliel.Logica;
 
@@ -59,14 +60,49 @@ public static class InventarioService
         return lista;
     }
 
+    private static bool ValidarDatos(string nombre, string descripcion, decimal stockKg, out string error)
+    {
+        error = "";
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            error = "Escriba el nombre del alimento.";
+            return false;
+        }
+        if (!Validacion.ContieneLetras(nombre))
+        {
+            error = "El nombre del alimento debe contener letras y no puede ser solo números.";
+            return false;
+        }
+        if (nombre.Trim().Length > 100)
+        {
+            error = "El nombre del alimento no puede superar los 100 caracteres.";
+            return false;
+        }
+        if (!string.IsNullOrWhiteSpace(descripcion) && !Validacion.ContieneLetras(descripcion))
+        {
+            error = "La descripción debe contener letras y no puede ser solo números.";
+            return false;
+        }
+        if (!string.IsNullOrWhiteSpace(descripcion) && descripcion.Trim().Length > 255)
+        {
+            error = "La descripción no puede superar los 255 caracteres.";
+            return false;
+        }
+        if (stockKg < 0 || stockKg > Validacion.MaxKg)
+        {
+            error = "El stock debe ser mayor o igual a cero y estar dentro del rango permitido.";
+            return false;
+        }
+        return true;
+    }
+
     // ───────────────────────── AGREGAR ─────────────────────────
     public static bool Agregar(string nombre, string descripcion, decimal stockInicialKg, out string error)
     {
         error = "";
         var sesion = Sesion.Actual;
         if (sesion == null) { error = "No hay una sesión iniciada."; return false; }
-        if (string.IsNullOrWhiteSpace(nombre)) { error = "Escriba el nombre del alimento."; return false; }
-        if (stockInicialKg < 0) { error = "El stock no puede ser negativo."; return false; }
+        if (!ValidarDatos(nombre, descripcion, stockInicialKg, out error)) return false;
 
         try
         {
@@ -138,8 +174,7 @@ public static class InventarioService
         error = "";
         var sesion = Sesion.Actual;
         if (sesion == null) { error = "No hay una sesión iniciada."; return false; }
-        if (string.IsNullOrWhiteSpace(nombre)) { error = "Escriba el nombre del alimento."; return false; }
-        if (stockKg < 0) { error = "El stock no puede ser negativo."; return false; }
+        if (!ValidarDatos(nombre, descripcion, stockKg, out error)) return false;
 
         try
         {

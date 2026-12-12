@@ -1,5 +1,6 @@
 using MySqlConnector;
 using RefugioGamaliel.Datos;
+using RefugioGamaliel.Utilidades;
 
 namespace RefugioGamaliel.Logica;
 
@@ -25,8 +26,24 @@ public static class DonacionService
         var sesion = Sesion.Actual;
         if (sesion == null) { error = "No hay una sesión iniciada."; return false; }
         if (string.IsNullOrWhiteSpace(nombreDonante)) { error = "Escriba el nombre del donante."; return false; }
+        if (nombreDonante.Trim().Length > 150) { error = "El nombre del donante no puede superar los 150 caracteres."; return false; }
+        if (tipoDonante != "Persona" && tipoDonante != "Empresa" && tipoDonante != "Institución")
+        {
+            error = "Seleccione un tipo de donante válido.";
+            return false;
+        }
+        if (tipoDonante == "Persona" && !Validacion.EsSoloLetrasYEspacios(nombreDonante))
+        {
+            error = "El nombre del donante solo debe contener letras y espacios (no se permiten números ni símbolos).";
+            return false;
+        }
+        if (tipoDonante != "Persona" && !Validacion.ContieneLetras(nombreDonante))
+        {
+            error = "La razón social debe contener letras y no puede ser solo números.";
+            return false;
+        }
         if (idAlimento <= 0) { error = "Seleccione un alimento."; return false; }
-        if (cantidadKg <= 0) { error = "La cantidad debe ser mayor que cero."; return false; }
+        if (cantidadKg <= 0 || cantidadKg > Validacion.MaxKg) { error = "La cantidad debe ser mayor que cero y estar dentro del rango permitido."; return false; }
         if (fecha.Date > DateTime.Today) { error = "La fecha no puede ser futura."; return false; }
 
         try

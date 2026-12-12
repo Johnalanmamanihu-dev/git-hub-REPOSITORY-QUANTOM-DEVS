@@ -30,8 +30,18 @@ public class FrmDonaciones : Form
     public FrmDonaciones()
     {
         InicializarComponentes();
+        Validacion.ConfigurarSoloLetrasYEspacios(txtDonante, 150, EsDonantePersona);
+        Validacion.ConfigurarDecimalPositivo(txtCantidadKg);
+        cmbTipoDonante.SelectedIndexChanged += (s, e) =>
+        {
+            if (EsDonantePersona())
+                Validacion.LimpiarNoLetras(txtDonante);
+        };
         btnRegistrarDonacion.Click += BtnRegistrarDonacion_Click;
     }
+
+    private bool EsDonantePersona()
+        => string.Equals(cmbTipoDonante.SelectedItem?.ToString(), "Persona", StringComparison.Ordinal);
 
     private void InicializarComponentes()
     {
@@ -384,24 +394,19 @@ public class FrmDonaciones : Form
         dgvDonaciones.ResumeLayout();
     }
 
-    // Acepta "25.5" y "25,5"
-    private static bool TryLeerKg(string texto, out decimal valor)
-    {
-        return decimal.TryParse(texto.Trim().Replace(',', '.'),
-            System.Globalization.NumberStyles.Number,
-            System.Globalization.CultureInfo.InvariantCulture, out valor);
-    }
-
     private void BtnRegistrarDonacion_Click(object? sender, EventArgs e)
     {
         if (cmbAlimento.SelectedValue == null)
         {
-            MessageBox.Show("No hay alimentos. Primero agregue uno en Inventario.");
+            MessageBox.Show("No hay alimentos. Primero agregue uno en Inventario.",
+                "Sin alimentos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (!TryLeerKg(txtCantidadKg.Text, out decimal kg))
+        if (!Validacion.TryLeerDecimalPositivo(txtCantidadKg.Text, out decimal kg))
         {
-            MessageBox.Show("La cantidad debe ser un número. Ejemplo: 25.5");
+            MessageBox.Show("La cantidad debe ser un número mayor que cero. Ejemplo: 25.5",
+                "Dato inválido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            txtCantidadKg.Focus();
             return;
         }
 
@@ -411,7 +416,7 @@ public class FrmDonaciones : Form
 
         if (!DonacionService.Registrar(nombre, tipo, idAlimento, kg, dtpFechaDonacion.Value, out string error))
         {
-            MessageBox.Show(error);
+            MessageBox.Show(error, "No se pudo registrar", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 

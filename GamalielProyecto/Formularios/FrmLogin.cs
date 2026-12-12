@@ -102,6 +102,7 @@ public class FrmLogin : Form
 
         var campoCorreo = CrearCampoTexto(anchoCampo, altoCampo, false, out txtCorreo);
         campoCorreo.Location = new Point(margenX, 48);
+        txtCorreo.MaxLength = 100;
         txtCorreo.TabIndex = 0;
 
         lblPassword = Tema.CrearLabel("Contraseña", 11.5f);
@@ -109,6 +110,7 @@ public class FrmLogin : Form
 
         var campoPassword = CrearCampoTexto(anchoCampo, altoCampo, true, out txtPassword);
         campoPassword.Location = new Point(margenX, 130);
+        txtPassword.MaxLength = 100;
         txtPassword.TabIndex = 1;
 
         lblOlvidoPassword = new Label
@@ -255,7 +257,7 @@ public class FrmLogin : Form
             MostrarError("Ingrese su correo y contraseña.");
             return false;
         }
-        if (!txtCorreo.Text.Contains('@'))
+        if (!Validacion.EsCorreoValido(txtCorreo.Text))
         {
             MostrarError("Ingrese un correo electrónico válido.");
             return false;

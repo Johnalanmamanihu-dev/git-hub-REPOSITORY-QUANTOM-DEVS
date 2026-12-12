@@ -300,6 +300,7 @@ namespace RefugioGamaliel.Formularios
 
         private void ConectarEventos()
         {
+            Validacion.ConfigurarSoloLetrasYEspacios(txtNombrePerro, 80);
             btnGuardar.Click += BtnGuardar_Click;
             btnEditar.Click += BtnEditar_Click;
             btnEliminar.Click += BtnEliminar_Click;

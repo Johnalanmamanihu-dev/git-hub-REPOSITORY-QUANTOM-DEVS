@@ -353,7 +353,7 @@ public class FrmAlimentacion : Form
 
     private NumericUpDown CrearNumericRacion(decimal valorInicial, Point ubicacion)
     {
-        return new NumericUpDown
+        var nud = new NumericUpDown
         {
             Location = ubicacion,
             Size = new Size(130, 28),
@@ -364,6 +364,8 @@ public class FrmAlimentacion : Form
             Font = Tema.Fuente(10f),
             TextAlign = HorizontalAlignment.Right
         };
+        Validacion.ConfigurarSoloEnteros(nud);
+        return nud;
     }
 
     private Alimento? AlimentoSeleccionado => cmbAlimento.SelectedItem as Alimento;
@@ -414,6 +416,7 @@ public class FrmAlimentacion : Form
     /// </summary>
     public void RecalcularVistaPrevia()
     {
+        ValidateChildren();
         if (!_datosCargados)
         {
             CargarDatos();
@@ -490,6 +493,7 @@ public class FrmAlimentacion : Form
 
     private void BtnRegistrarConsumo_Click(object? sender, EventArgs e)
     {
+        ValidateChildren();
         if (IdAlimentoSeleccionado is not int idAlimento)
         {
             MessageBox.Show("No hay alimentos. Agregue uno en Inventario.");

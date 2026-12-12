@@ -30,6 +30,9 @@ public class FrmInventario : Form
     public FrmInventario()
     {
         InicializarComponentes();
+        txtNombreAlimento.MaxLength = 100;
+        txtDescripcion.MaxLength = 255;
+        Validacion.ConfigurarDecimalPositivo(txtStockInicial);
         btnAgregarAlimento.Click += BtnAgregarAlimento_Click;
         btnActualizarStock.Click += BtnActualizarStock_Click;
         AplicarPermisosPorRol();
@@ -355,26 +358,21 @@ public class FrmInventario : Form
         dgvInventario.ResumeLayout();
     }
 
-    // Acepta "25.5" y "25,5"
-    private static bool TryLeerKg(string texto, out decimal valor)
-    {
-        return decimal.TryParse(texto.Trim().Replace(',', '.'),
-            System.Globalization.NumberStyles.Number,
-            System.Globalization.CultureInfo.InvariantCulture, out valor);
-    }
-
     private void BtnAgregarAlimento_Click(object? sender, EventArgs e)
     {
         decimal stock = 0;
-        if (!string.IsNullOrWhiteSpace(txtStockInicial.Text) && !TryLeerKg(txtStockInicial.Text, out stock))
+        if (!string.IsNullOrWhiteSpace(txtStockInicial.Text) &&
+            !Validacion.TryLeerDecimalPositivo(txtStockInicial.Text, out stock, permitirCero: true))
         {
-            MessageBox.Show("El stock debe ser un número. Ejemplo: 25.5");
+            MessageBox.Show("El stock debe ser un número mayor o igual a cero. Ejemplo: 25.5",
+                "Dato inválido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            txtStockInicial.Focus();
             return;
         }
 
         if (!InventarioService.Agregar(txtNombreAlimento.Text, txtDescripcion.Text, stock, out string error))
         {
-            MessageBox.Show(error);
+            MessageBox.Show(error, "No se pudo guardar", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         LimpiarFormulario();
@@ -385,18 +383,21 @@ public class FrmInventario : Form
     {
         if (_idSeleccionado == null)
         {
-            MessageBox.Show("Seleccione un alimento de la tabla primero.");
+            MessageBox.Show("Seleccione un alimento de la tabla primero.",
+                "Sin selección", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        if (!TryLeerKg(txtStockInicial.Text, out decimal stock))
+        if (!Validacion.TryLeerDecimalPositivo(txtStockInicial.Text, out decimal stock, permitirCero: true))
         {
-            MessageBox.Show("El stock debe ser un número. Ejemplo: 25.5");
+            MessageBox.Show("El stock debe ser un número mayor o igual a cero. Ejemplo: 25.5",
+                "Dato inválido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            txtStockInicial.Focus();
             return;
         }
 
         if (!InventarioService.Modificar(_idSeleccionado.Value, txtNombreAlimento.Text, txtDescripcion.Text, stock, out string error))
         {
-            MessageBox.Show(error);
+            MessageBox.Show(error, "No se pudo modificar", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         LimpiarFormulario();

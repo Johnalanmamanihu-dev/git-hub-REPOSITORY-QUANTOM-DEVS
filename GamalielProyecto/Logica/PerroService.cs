@@ -1,5 +1,6 @@
 using MySqlConnector;
 using RefugioGamaliel.Datos;
+using RefugioGamaliel.Utilidades;
 
 namespace RefugioGamaliel.Logica;
 
@@ -14,12 +15,43 @@ public class Perro
 
 public static class PerroService
 {
+    private static bool ValidarDatos(string nombre, string tamano, DateTime fechaIngreso, out string error)
+    {
+        error = "";
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            error = "Escriba el nombre del perro.";
+            return false;
+        }
+        if (!Validacion.EsSoloLetrasYEspacios(nombre))
+        {
+            error = "El nombre del perro solo debe contener letras y espacios (no se permiten números ni símbolos).";
+            return false;
+        }
+        if (nombre.Trim().Length > 80)
+        {
+            error = "El nombre del perro no puede superar los 80 caracteres.";
+            return false;
+        }
+        if (tamano != "Pequeño" && tamano != "Mediano" && tamano != "Grande")
+        {
+            error = "Seleccione un tamaño válido.";
+            return false;
+        }
+        if (fechaIngreso.Date > DateTime.Today)
+        {
+            error = "La fecha de ingreso no puede ser futura.";
+            return false;
+        }
+        return true;
+    }
+
     public static bool Registrar(string nombre, string tamano, DateTime fechaIngreso, out string error)
     {
         error = "";
         var sesion = Sesion.Actual;
         if (sesion == null) { error = "No hay una sesión iniciada."; return false; }
-        if (string.IsNullOrWhiteSpace(nombre)) { error = "Escriba el nombre del perro."; return false; }
+        if (!ValidarDatos(nombre, tamano, fechaIngreso, out error)) return false;
 
         try
         {
@@ -84,7 +116,7 @@ public static class PerroService
         error = "";
         var sesion = Sesion.Actual;
         if (sesion == null) { error = "No hay una sesión iniciada."; return false; }
-        if (string.IsNullOrWhiteSpace(nombre)) { error = "Escriba el nombre del perro."; return false; }
+        if (!ValidarDatos(nombre, tamano, fechaIngreso, out error)) return false;
 
         try
         {
